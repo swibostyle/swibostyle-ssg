@@ -15,11 +15,26 @@ public sealed record EpubBook
     /// <summary>The language of the book as a BCP 47 tag, such as <c>ja</c>.</summary>
     public required string Language { get; init; }
 
-    /// <summary>The authors, in the order they are credited.</summary>
-    public IReadOnlyList<string> Authors { get; init; } = [];
+    /// <summary>The form of the title a catalogue sorts by, such as its reading when it is written in kanji.</summary>
+    public string? TitleFileAs { get; init; }
+
+    /// <summary>
+    /// Those who made the book, in the order they are credited. A name alone is enough;
+    /// an <see cref="EpubCreator"/> also says what they did and how the name is sorted.
+    /// </summary>
+    public IReadOnlyList<EpubCreator> Authors { get; init; } = [];
+
+    /// <summary>Those who helped to make the book and are credited after its makers, such as the designer of the cover.</summary>
+    public IReadOnlyList<EpubCreator> Contributors { get; init; } = [];
 
     /// <summary>The publisher, when the book names one.</summary>
     public string? Publisher { get; init; }
+
+    /// <summary>The form of the publisher's name a catalogue sorts by.</summary>
+    public string? PublisherFileAs { get; init; }
+
+    /// <summary>The series the book is a volume of.</summary>
+    public EpubSeries? Series { get; init; }
 
     /// <summary>
     /// When this edition was last changed. It is written into the package and used as the time of every file in it,
