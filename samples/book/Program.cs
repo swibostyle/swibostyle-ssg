@@ -53,6 +53,11 @@ return await SitePreview.RunAsync(args, async () =>
         ],
     });
 
+    if (EpubChecker.Check(epubFile).Write())
+    {
+        throw new InvalidOperationException("The book that was written has errors; they are listed above.");
+    }
+
     Console.WriteLine($"Wrote {files.Count} files to {epubFile}.");
     return epubFile;
 });
