@@ -16,7 +16,7 @@ namespace SwiboStyle.Ssg.Epub;
 /// </remarks>
 public static class EpubChecker
 {
-    /// <summary>The <c>mimetype</c> entry is not the first of the archive, is compressed, or has other content.</summary>
+    /// <summary>The <c>mimetype</c> entry is not the first of the archive, is compressed, or has other content; or the archive cannot be read.</summary>
     public const string Mimetype = "SSG201";
 
     /// <summary><c>META-INF/container.xml</c> is missing, cannot be read, or names a package document that is not there.</summary>
@@ -82,8 +82,13 @@ public static class EpubChecker
         {
             archive = ZipFile.OpenRead(epubFile);
         }
-        catch (InvalidDataException)
+        catch (InvalidDataException unreadable)
         {
+            if (found.Count == 0)
+            {
+                Error(Mimetype, $"The archive cannot be read: {unreadable.Message}");
+            }
+
             return found;
         }
 
@@ -321,7 +326,7 @@ public static class EpubChecker
         [
             ("svg", page.Descendants().FirstOrDefault(element => element.Name.Namespace == Svg), "SVG"),
             ("mathml", page.Descendants().FirstOrDefault(element => element.Name.Namespace == MathMl), "MathML"),
-            ("scripted", page.Descendants(Xhtml + "script").FirstOrDefault(), "a script"),
+            ("scripted", page.Descendants().FirstOrDefault(element => element.Name == Xhtml + "script" || element.Name == Xhtml + "form"), "a script or a form"),
             ("nav", page.Descendants(Xhtml + "nav").FirstOrDefault(nav => Words((string?)nav.Attribute(Ops + "type")).Contains("toc")), "a table of contents (nav with epub:type=\"toc\")"),
         ];
         foreach (var (property, element, what) in expected)
@@ -330,7 +335,7 @@ public static class EpubChecker
             {
                 error(Properties, $"The page contains {what}, so its manifest item has to carry the property '{property}'.", file, element);
             }
-            else if (element is null && declared.Contains(property))
+            else if (element is null && declared.Contains(property) && property != "svg")
             {
                 error(Properties, $"The manifest item carries the property '{property}', and the page does not contain {what}.", file, page.Root);
             }

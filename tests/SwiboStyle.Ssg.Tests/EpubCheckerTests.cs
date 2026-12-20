@@ -95,6 +95,11 @@ public sealed class EpubCheckerTests : IDisposable
         Write(files);
         Assert.Equal([$"{EpubFile}: error SSG201: The content of 'mimetype' has to be exactly 'application/epub+zip', with nothing before or after it."], Found());
 
+        Write(Files());
+        var whole = File.ReadAllBytes(EpubFile);
+        File.WriteAllBytes(EpubFile, whole[..(whole.Length / 2)]);
+        Assert.StartsWith($"{EpubFile}: error SSG201: The archive cannot be read: ", Assert.Single(Found()), StringComparison.Ordinal);
+
         File.WriteAllText(EpubFile, "not an archive at all, only some text that is long enough to read");
         Assert.Equal([$"{EpubFile}: error SSG201: The file is not a ZIP archive."], Found());
     }
@@ -183,19 +188,19 @@ public sealed class EpubCheckerTests : IDisposable
         var files = Files();
         files["item/text/first.xhtml"] = First.Replace(
             "<p>",
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" /><math xmlns=\"http://www.w3.org/1998/Math/MathML\" /><script>let a = 1;</script><p>",
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" /><math xmlns=\"http://www.w3.org/1998/Math/MathML\" /><form action=\"#\"></form><p>",
             StringComparison.Ordinal);
         files["item/nav.xhtml"] = Navigation.Replace("epub:type=\"toc\"", "epub:type=\"landmarks\"", StringComparison.Ordinal);
-        files["item/package.opf"] = Package.Replace("properties=\"nav\"", "properties=\"nav svg\"", StringComparison.Ordinal);
+        files["item/package.opf"] = Package.Replace("properties=\"nav\"", "properties=\"nav svg mathml\"", StringComparison.Ordinal);
         Write(files);
 
         Assert.Equal(
             [
-                "item/nav.xhtml: The manifest item carries the property 'svg', and the page does not contain SVG.",
+                "item/nav.xhtml: The manifest item carries the property 'mathml', and the page does not contain MathML.",
                 "item/nav.xhtml: The manifest item carries the property 'nav', and the page does not contain a table of contents (nav with epub:type=\"toc\").",
                 "item/text/first.xhtml: The page contains SVG, so its manifest item has to carry the property 'svg'.",
                 "item/text/first.xhtml: The page contains MathML, so its manifest item has to carry the property 'mathml'.",
-                "item/text/first.xhtml: The page contains a script, so its manifest item has to carry the property 'scripted'.",
+                "item/text/first.xhtml: The page contains a script or a form, so its manifest item has to carry the property 'scripted'.",
             ],
             EpubChecker.Check(EpubFile).Where(found => found.Id == EpubChecker.Properties).Select(found => $"{found.File![(EpubFile.Length + 1)..]}: {found.Message}"));
 
