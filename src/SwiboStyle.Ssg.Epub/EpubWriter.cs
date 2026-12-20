@@ -206,10 +206,17 @@ public static class EpubWriter
             Opf + "metadata",
             new XAttribute(XNamespace.Xmlns + "dc", Dc.NamespaceName),
             new XElement(Dc + "identifier", new XAttribute("id", "book-id"), book.Identifier),
-            new XElement(Dc + "title", book.Title),
+            Refined(new XElement(Dc + "title", book.Title), "title", FileAs(book.TitleFileAs)),
             new XElement(Dc + "language", book.Language),
-            book.Authors.Select(author => new XElement(Dc + "creator", author)),
-            book.Publisher is null ? null : new XElement(Dc + "publisher", book.Publisher),
+            book.Authors.Select((creator, index) => Credit("creator", creator, index)),
+            book.Contributors.Select((creator, index) => Credit("contributor", creator, index)),
+            book.Publisher is null ? null : Refined(new XElement(Dc + "publisher", book.Publisher), "publisher", FileAs(book.PublisherFileAs)),
+            book.Series is null ? null : Refined(
+                new XElement(Opf + "meta", new XAttribute("property", "belongs-to-collection"), book.Series.Name),
+                "series",
+                ("collection-type", null, "series"),
+                book.Series.Position is { } position ? ("group-position", null, position.ToString(System.Globalization.CultureInfo.InvariantCulture)) : null,
+                FileAs(book.Series.FileAs)),
             new XElement(Opf + "meta", new XAttribute("property", "dcterms:modified"), modified.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture)),
             cover is null ? null : new XElement(Opf + "meta", new XAttribute("name", "cover"), new XAttribute("content", cover.Id)),
             book.PrimaryWritingMode is null ? null : new XElement(Opf + "meta", new XAttribute("name", "primary-writing-mode"), new XAttribute("content", book.PrimaryWritingMode)));
@@ -241,6 +248,45 @@ public static class EpubWriter
                     new XAttribute("idref", entry.Item.Id),
                     entry.Listed is { Linear: false } ? new XAttribute("linear", "no") : null,
                     entry.Listed?.Properties is { Length: > 0 } properties ? new XAttribute("properties", properties) : null))));
+    }
+
+    private static IEnumerable<XElement> Credit(string element, EpubCreator creator, int index)
+    {
+        if (creator.Role is { } role && !(role.Length == 3 && role.All(char.IsAsciiLetterLower)))
+        {
+            throw new InvalidOperationException($"The role '{role}' of '{creator.Name}' is not a MARC relator code: three lower-case letters, such as 'aut' or 'ill'.");
+        }
+
+        return Refined(
+            new XElement(Dc + element, creator.Name),
+            $"{element}-{index + 1}",
+            creator.Role is null ? null : ("role", "marc:relators", creator.Role),
+            FileAs(creator.FileAs));
+    }
+
+    private static (string Property, string? Scheme, string Value)? FileAs(string? value)
+        => string.IsNullOrEmpty(value) ? null : ("file-as", null, value);
+
+    /// <summary>
+    /// An element of the metadata, followed by the statements that say more about it. The element gets an identifier
+    /// only when something refers to it.
+    /// </summary>
+    private static IEnumerable<XElement> Refined(XElement element, string id, params (string Property, string? Scheme, string Value)?[] statements)
+    {
+        var said = statements.OfType<(string Property, string? Scheme, string Value)>().ToList();
+        if (said.Count > 0)
+        {
+            element.SetAttributeValue("id", id);
+        }
+
+        return said
+            .Select(statement => new XElement(
+                Opf + "meta",
+                new XAttribute("refines", "#" + id),
+                new XAttribute("property", statement.Property),
+                statement.Scheme is null ? null : new XAttribute("scheme", statement.Scheme),
+                statement.Value))
+            .Prepend(element);
     }
 
     private static byte[] Navigation(EpubBook book, List<(Item Item, EpubSpineItem? Listed)> spine)

@@ -77,6 +77,60 @@ public sealed class EpubWriterTests : IDisposable
     }
 
     [Fact]
+    public async Task SaysWhatEachCreatorDidAndHowNamesAreSorted()
+    {
+        await using var site = SampleSite();
+        var book = Book with
+        {
+            TitleFileAs = "Sample book, A",
+            Authors =
+            [
+                new("First Author") { Role = "aut", FileAs = "Author, First" },
+                "Second Author",
+                new("An Illustrator") { Role = "ill" },
+            ],
+            Contributors = [new("A Designer") { Role = "bkd", FileAs = "Designer, A" }],
+            Publisher = "A publisher",
+            PublisherFileAs = "Publisher, A",
+            Series = new("A sample series") { Position = 2.5m, FileAs = "Sample series, A" },
+        };
+
+        await site.WriteEpubAsync(EpubFile, book);
+
+        using var archive = ZipFile.OpenRead(EpubFile);
+        var package = Read(archive, "item/package.opf");
+        Assert.Contains("<dc:title id=\"title\">A sample book</dc:title>", package, StringComparison.Ordinal);
+        Assert.Contains("<meta refines=\"#title\" property=\"file-as\">Sample book, A</meta>", package, StringComparison.Ordinal);
+        Assert.Contains("<dc:creator id=\"creator-1\">First Author</dc:creator>", package, StringComparison.Ordinal);
+        Assert.Contains("<meta refines=\"#creator-1\" property=\"role\" scheme=\"marc:relators\">aut</meta>", package, StringComparison.Ordinal);
+        Assert.Contains("<meta refines=\"#creator-1\" property=\"file-as\">Author, First</meta>", package, StringComparison.Ordinal);
+        Assert.Contains("<dc:creator>Second Author</dc:creator>", package, StringComparison.Ordinal);
+        Assert.Contains("<meta refines=\"#creator-3\" property=\"role\" scheme=\"marc:relators\">ill</meta>", package, StringComparison.Ordinal);
+        Assert.Contains("<dc:contributor id=\"contributor-1\">A Designer</dc:contributor>", package, StringComparison.Ordinal);
+        Assert.Contains("<meta refines=\"#contributor-1\" property=\"role\" scheme=\"marc:relators\">bkd</meta>", package, StringComparison.Ordinal);
+        Assert.Contains("<dc:publisher id=\"publisher\">A publisher</dc:publisher>", package, StringComparison.Ordinal);
+        Assert.Contains("<meta refines=\"#publisher\" property=\"file-as\">Publisher, A</meta>", package, StringComparison.Ordinal);
+        Assert.Contains("<meta property=\"belongs-to-collection\" id=\"series\">A sample series</meta>", package, StringComparison.Ordinal);
+        Assert.Contains("<meta refines=\"#series\" property=\"collection-type\">series</meta>", package, StringComparison.Ordinal);
+        Assert.Contains("<meta refines=\"#series\" property=\"group-position\">2.5</meta>", package, StringComparison.Ordinal);
+        Assert.Contains("<meta refines=\"#series\" property=\"file-as\">Sample series, A</meta>", package, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("author")]
+    [InlineData("AUT")]
+    [InlineData("")]
+    public async Task RefusesARoleThatIsNotARelatorCode(string role)
+    {
+        await using var site = SampleSite();
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => site.WriteEpubAsync(EpubFile, Book with { Authors = [new("First Author") { Role = role }] }));
+
+        Assert.Contains("MARC relator code", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task MakesAPageAContentDocument()
     {
         await using var site = SampleSite();
