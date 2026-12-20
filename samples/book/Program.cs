@@ -1,13 +1,27 @@
 using SwiboStyle.Ssg;
 using SwiboStyle.Ssg.Epub;
+using SwiboStyle.Ssg.Lint;
 using SwiboStyle.Ssg.Markdown;
 using SwiboStyle.Ssg.Samples.Book;
 using SwiboStyle.Ssg.Samples.Book.Components;
+
+var linter = SourceLinter.CreateDefault()
+    .Add(new FrontMatterKeys(["htmlClass", .. EpubSpineItem.FrontMatterKeys]))
+    .Add(new BookMarkup(), DiagnosticSeverity.Error);
+if (args is ["lint"])
+{
+    return linter.CheckMarkdown("Pages", Book.Markdown).Write() ? 1 : 0;
+}
 
 var epubFile = args is [var file] && !SitePreview.IsRequested(args) ? file : $"dist/book-{Book.Target}.epub";
 
 return await SitePreview.RunAsync(args, async () =>
 {
+    if (linter.CheckMarkdown("Pages", Book.Markdown).Write())
+    {
+        throw new InvalidOperationException("The sources have errors; they are listed above.");
+    }
+
     var builder = StaticSite.CreateBuilder();
     builder.Target = Book.Target;
     await using var site = builder.Build();

@@ -26,6 +26,11 @@ public sealed record EpubSpineItem(string Path, string Title)
     public bool Linear { get; init; } = true;
 
     /// <summary>
+    /// The front matter keys <see cref="FromDocuments"/> reads besides the ones the site reads, for a check of the keys a file writes.
+    /// </summary>
+    public static IReadOnlyList<string> FrontMatterKeys { get; } = ["isNavigationItem", "isGuideItem", "epubType", "epubPageProperty"];
+
+    /// <summary>
     /// Reads the reading order from the front matter of Markdown documents: <c>displayOrder</c> sorts them (files without it keep
     /// their place after those with it), <c>isNavigationItem</c> decides whether a page is in the table of contents,
     /// <c>epubType</c> names it as a landmark when <c>isGuideItem</c> is true, and <c>epubPageProperty</c> gives its spine properties.
@@ -36,7 +41,8 @@ public sealed record EpubSpineItem(string Path, string Title)
 
         return documents
             .Select((document, index) => (document, index))
-            .OrderBy(entry => entry.document.Metadata.GetInteger("displayOrder") ?? int.MaxValue)
+            .OrderBy(entry => entry.document.Metadata.GetInteger("displayOrder") is null)
+            .ThenBy(entry => entry.document.Metadata.GetInteger("displayOrder"))
             .ThenBy(entry => entry.index)
             .Select(entry => entry.document)
             .Select(document => new EpubSpineItem(document.Path.Value, document.Title)
