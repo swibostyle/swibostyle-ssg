@@ -79,9 +79,9 @@ internal sealed class PreviewSession(Func<Task<string>> build, TextWriter log)
         try
         {
             var response = _error is not null ? PreviewOutput.Failure(_error) : _output!.Find(path);
-            return response.ContentType.StartsWith("text/html", StringComparison.Ordinal)
-                || response.ContentType.StartsWith("application/xhtml+xml", StringComparison.Ordinal)
-                ? response with { Body = WithReload(response.Body) }
+            var isXml = response.ContentType.StartsWith("application/xhtml+xml", StringComparison.Ordinal);
+            return isXml || response.ContentType.StartsWith("text/html", StringComparison.Ordinal)
+                ? response with { Body = WithReload(response.Body, isXml) }
                 : response;
         }
         finally
@@ -101,9 +101,10 @@ internal sealed class PreviewSession(Func<Task<string>> build, TextWriter log)
 
     /// <summary>
     /// Adds the script that loads the page again after the next build. It is written so that it is also
-    /// well-formed XML, for the pages of a book.
+    /// well-formed XML, for the pages of a book, and goes inside the root element: at the end of the body,
+    /// or of the document when the body has no end tag. An XML document with neither is left as it is.
     /// </summary>
-    private byte[] WithReload(byte[] document)
+    private byte[] WithReload(byte[] document, bool isXml)
     {
         var script =
             $$"""
@@ -120,6 +121,16 @@ internal sealed class PreviewSession(Func<Task<string>> build, TextWriter log)
             """;
         var text = Encoding.UTF8.GetString(document);
         var end = text.LastIndexOf("</body>", StringComparison.OrdinalIgnoreCase);
+        if (end < 0)
+        {
+            end = text.LastIndexOf("</html>", StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (end < 0 && isXml)
+        {
+            return document;
+        }
+
         return Encoding.UTF8.GetBytes(end < 0 ? text + script : text.Insert(end, script));
     }
 }

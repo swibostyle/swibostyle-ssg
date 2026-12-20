@@ -69,12 +69,22 @@ public static class SitePreview
         };
 
         using var stopping = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        Console.CancelKeyPress += (_, pressed) =>
+        void Interrupted(object? sender, ConsoleCancelEventArgs pressed)
         {
             pressed.Cancel = true;
             stopping.Cancel();
-        };
-        await ServeAsync(build, port, Path.GetFullPath(watch ?? Directory.GetCurrentDirectory()), Console.Out, stopping.Token);
+        }
+
+        Console.CancelKeyPress += Interrupted;
+        try
+        {
+            await ServeAsync(build, port, Path.GetFullPath(watch ?? Directory.GetCurrentDirectory()), Console.Out, stopping.Token);
+        }
+        finally
+        {
+            Console.CancelKeyPress -= Interrupted;
+        }
+
         return 0;
     }
 

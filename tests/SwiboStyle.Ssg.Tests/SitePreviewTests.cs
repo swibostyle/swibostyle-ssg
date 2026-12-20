@@ -209,6 +209,7 @@ public sealed class SitePreviewTests : IDisposable
             Add(archive, "item/package.opf", """<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>A Sample &amp; Book</dc:title></metadata><manifest><item id="c1" href="xhtml/chapter-1.xhtml" media-type="application/xhtml+xml"/><item id="c2" href="xhtml/chapter%202.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c2"/><itemref idref="c1"/></spine></package>""");
             Add(archive, "item/xhtml/chapter-1.xhtml", Chapter("One", File.ReadAllText(Path.Combine(Sources, "one.txt"))));
             Add(archive, "item/xhtml/chapter 2.xhtml", Chapter("Two", "second"));
+            Add(archive, "item/xhtml/empty.xhtml", """<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Empty</title></head><body /></html>""");
             return Task.FromResult(epub);
         }, () => Write("one.txt", "first"));
 
@@ -225,6 +226,9 @@ public sealed class SitePreviewTests : IDisposable
         Assert.Contains("first", document.Root!.Value);
         Assert.Contains("EventSource", document.Root.Value);
         Assert.Contains("second", await _client.GetStringAsync(origin + "/item/xhtml/chapter%202.xhtml"));
+
+        var empty = XDocument.Parse(await _client.GetStringAsync(origin + "/item/xhtml/empty.xhtml"));
+        Assert.Contains("EventSource", empty.Root!.Value);
 
         var package = await _client.GetAsync(origin + "/item/package.opf");
         Assert.Equal("application/oebps-package+xml", package.Content.Headers.ContentType!.MediaType);
