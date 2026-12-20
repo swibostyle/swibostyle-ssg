@@ -45,17 +45,35 @@ public sealed class BookMarkup : ISourceRule
     private static void Tags(string html, (int Line, int Column) start, SourceReport report)
     {
         var (line, column) = start;
-        for (var index = 0; index < html.Length; index++, column++)
+        var index = 0;
+        void Advance(int to)
         {
-            if (html[index] == '\n')
+            for (to = Math.Min(to, html.Length); index < to; index++)
             {
-                line++;
-                column = 0;
+                if (html[index] == '\n')
+                {
+                    line++;
+                    column = 1;
+                }
+                else
+                {
+                    column++;
+                }
+            }
+        }
+
+        while (index < html.Length)
+        {
+            if (html[index] != '<')
+            {
+                Advance(index + 1);
                 continue;
             }
 
-            if (html[index] != '<')
+            if (string.CompareOrdinal(html, index, "<!--", 0, 4) == 0)
             {
+                var close = html.IndexOf("-->", index + 4, StringComparison.Ordinal);
+                Advance(close < 0 ? html.Length : close + 3);
                 continue;
             }
 
@@ -70,16 +88,88 @@ public sealed class BookMarkup : ISourceRule
             {
                 report.Add(line, column, $"A book cannot carry <{name}>. Reading systems drop it, and stores may refuse the book.");
             }
-            else if (name is "img" or "audio" or "video" or "source" or "link"
-                && html.IndexOf('>', end) is var close
-                && html[end..(close < 0 ? html.Length : close)] is var attributes
-                && (attributes.Contains("=\"http", StringComparison.OrdinalIgnoreCase)
-                    || attributes.Contains("='http", StringComparison.OrdinalIgnoreCase)
-                    || attributes.Contains("=\"//", StringComparison.Ordinal)
-                    || attributes.Contains("='//", StringComparison.Ordinal)))
+            else if (name is "img" or "audio" or "video" or "source" or "link" && Attributes(html, end).Any(IsRemoteResource))
             {
                 report.Add(line, column, $"<{name}> points to another host. Put the file in the book.");
             }
+
+            Advance(Math.Max(end, index + 1));
+        }
+    }
+
+    private static bool IsRemoteResource((string Name, string Value) attribute)
+        => attribute.Name is "src" or "href" or "poster" && IsRemote(attribute.Value.Trim());
+
+    /// <summary>The attributes of the tag whose name ends at <paramref name="index"/>, names in lower case.</summary>
+    private static IEnumerable<(string Name, string Value)> Attributes(string html, int index)
+    {
+        while (true)
+        {
+            while (index < html.Length && (char.IsWhiteSpace(html[index]) || html[index] == '/'))
+            {
+                index++;
+            }
+
+            if (index >= html.Length || html[index] == '>')
+            {
+                yield break;
+            }
+
+            var nameStart = index;
+            while (index < html.Length && !char.IsWhiteSpace(html[index]) && html[index] is not ('=' or '>' or '/'))
+            {
+                index++;
+            }
+
+            var name = html[nameStart..index].ToLowerInvariant();
+            if (name.Length == 0)
+            {
+                index++;
+                continue;
+            }
+
+            while (index < html.Length && char.IsWhiteSpace(html[index]))
+            {
+                index++;
+            }
+
+            if (index >= html.Length || html[index] != '=')
+            {
+                yield return (name, "");
+                continue;
+            }
+
+            index++;
+            while (index < html.Length && char.IsWhiteSpace(html[index]))
+            {
+                index++;
+            }
+
+            if (index >= html.Length)
+            {
+                yield break;
+            }
+
+            int valueStart, valueEnd;
+            if (html[index] is '"' or '\'')
+            {
+                valueStart = index + 1;
+                valueEnd = html.IndexOf(html[index], valueStart);
+                valueEnd = valueEnd < 0 ? html.Length : valueEnd;
+                index = Math.Min(valueEnd + 1, html.Length);
+            }
+            else
+            {
+                valueStart = index;
+                while (index < html.Length && !char.IsWhiteSpace(html[index]) && html[index] != '>')
+                {
+                    index++;
+                }
+
+                valueEnd = index;
+            }
+
+            yield return (name, html[valueStart..valueEnd]);
         }
     }
 }

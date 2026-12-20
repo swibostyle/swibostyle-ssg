@@ -38,6 +38,22 @@ public sealed class SourceLinterTests : IDisposable
     }
 
     [Fact]
+    public void JudgesALinkAsAFileOnlyWhenItIsNotADirectoryOrAPage()
+    {
+        string[] files = ["start.md", "v1.0/notes.md", "appendix.md", "data/table.csv"];
+        const string Text = "[a](./v1.0/) [b](v1.0) [c](appendix) [d](data/) [e](v2.0/) [f](missing) [g](data/table) [h](appendix.md#x)\n";
+
+        var found = SourceLinter.CreateDefault().CheckText("start.md", Text, files: files);
+
+        Assert.Equal(
+            [
+                "start.md(1,60): error SSG103: 'missing' leads to 'missing', and the content directory has no such file.",
+                "start.md(1,73): error SSG103: 'data/table' leads to 'data/table', and the content directory has no such file.",
+            ],
+            found.Select(diagnostic => diagnostic.ToString()));
+    }
+
+    [Fact]
     public void FindsNothingInAFileThatFollowsTheRules()
     {
         var found = SourceLinter.CreateDefault().CheckText(
@@ -139,9 +155,14 @@ public sealed class SourceLinterTests : IDisposable
             A line with <button>a button</button> in it.
 
             <div>
-              <img src="https://example.com/other.png" alt="" />
+              <img src = "https://example.com/other.png" alt="" />
               <script>let a = 1 < 2;</script>
+              <!-- <script>an old example</script>
+                   <iframe></iframe> -->
+              <img alt="an http status diagram" src="image/near.png" /><video poster=//example.com/p.png></video>
             </div>
+
+            Kept as a note: <!-- <form>old</form> --> and nothing else.
 
             ```html
             <script>not judged</script>
@@ -156,6 +177,7 @@ public sealed class SourceLinterTests : IDisposable
                 "chapter.md(5,13): error SSG151: A book cannot carry <button>. Reading systems drop it, and stores may refuse the book.",
                 "chapter.md(8,3): error SSG151: <img> points to another host. Put the file in the book.",
                 "chapter.md(9,3): error SSG151: A book cannot carry <script>. Reading systems drop it, and stores may refuse the book.",
+                "chapter.md(12,60): error SSG151: <video> points to another host. Put the file in the book.",
             ],
             found.Select(diagnostic => diagnostic.ToString()));
     }
