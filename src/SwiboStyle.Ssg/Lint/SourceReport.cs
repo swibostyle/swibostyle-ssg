@@ -1,0 +1,39 @@
+using Markdig.Syntax;
+
+namespace SwiboStyle.Ssg.Lint;
+
+/// <summary>Collects what one rule finds in one file.</summary>
+public sealed class SourceReport
+{
+    private readonly SourceDocument _document;
+    private readonly string _id;
+    private readonly DiagnosticSeverity _severity;
+    private readonly List<SiteDiagnostic> _found;
+
+    internal SourceReport(SourceDocument document, string id, DiagnosticSeverity severity, List<SiteDiagnostic> found)
+    {
+        _document = document;
+        _id = id;
+        _severity = severity;
+        _found = found;
+    }
+
+    /// <summary>Reports a finding at a node of the syntax tree.</summary>
+    public void Add(MarkdownObject node, string message)
+    {
+        var (line, column) = _document.PositionOf(node);
+        Add(line, column, message);
+    }
+
+    /// <summary>Reports a finding at the line that writes a key of the front matter.</summary>
+    public void AddAtKey(string key, string message)
+        => _found.Add(new(_id, _severity, message) { File = _document.File, Line = _document.LineOfKey(key) });
+
+    /// <summary>Reports a finding at a line and column of the file, counted from 1.</summary>
+    public void Add(int line, int column, string message)
+        => _found.Add(new(_id, _severity, message) { File = _document.File, Line = line, Column = column });
+
+    /// <summary>Reports a finding about the file as a whole.</summary>
+    public void Add(string message)
+        => _found.Add(new(_id, _severity, message) { File = _document.File });
+}

@@ -14,9 +14,9 @@ public static class MarkdownPages
     public const string DocumentParameter = "Document";
 
     private const string ComponentExtension = ".md.razor";
-    private const string IncludeIfKey = "includeIf";
-    private const string ExcludeIfKey = "excludeIf";
-    private const string DisplayOrderKey = "displayOrder";
+    internal const string IncludeIfKey = "includeIf";
+    internal const string ExcludeIfKey = "excludeIf";
+    internal const string DisplayOrderKey = "displayOrder";
 
     /// <summary>
     /// Maps every Markdown file under <paramref name="directory"/> as a page, at the path its place in the directory gives it

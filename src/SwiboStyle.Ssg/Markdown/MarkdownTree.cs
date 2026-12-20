@@ -13,8 +13,8 @@ namespace SwiboStyle.Ssg.Markdown;
 public static class MarkdownTree
 {
     private const string MarkdownExtension = ".md";
-    private const string RouteKey = "route";
-    private const string OutputNameKey = "outputFileName";
+    internal const string RouteKey = "route";
+    internal const string OutputNameKey = "outputFileName";
     private static readonly string[] DirectoryIndexNames = ["README", "index"];
 
     private static readonly ConcurrentDictionary<MarkdownOptions, MarkdownPipeline> Pipelines = new();
@@ -134,6 +134,10 @@ public static class MarkdownTree
         return Parse(markdown, pipeline).ToHtml(pipeline);
     }
 
+    /// <summary>The syntax tree of Markdown as the site reads it, for checks that look at the source.</summary>
+    internal static Markdig.Syntax.MarkdownDocument ParseSyntax(string markdown, MarkdownOptions options)
+        => Parse(markdown, Pipelines.GetOrAdd(options, CreatePipeline));
+
     private static Markdig.Syntax.MarkdownDocument Parse(string markdown, MarkdownPipeline pipeline)
     {
         var document = Markdig.Markdown.Parse(markdown, pipeline);
@@ -232,15 +236,35 @@ public static class MarkdownTree
 
     private static string RewriteLink(string sourceFile, string url, Func<string, SitePath> pathOf)
     {
-
-        if (url.Length == 0 || url[0] is '/' or '#' or '?' || HasScheme(url))
+        if (SourceFileOf(sourceFile, url) is not { } target)
         {
             return url;
         }
 
         var suffixStart = url.IndexOfAny(['?', '#']);
-        var relativeTarget = suffixStart < 0 ? url : url[..suffixStart];
         var suffix = suffixStart < 0 ? "" : url[suffixStart..];
+        if (IsMarkdownFile(target))
+        {
+            return pathOf(target).Value + suffix;
+        }
+
+        var isDirectory = (suffixStart < 0 ? url : url[..suffixStart]).EndsWith('/') && target.Length > 0;
+        return "/" + target + (isDirectory ? "/" : "") + suffix;
+    }
+
+    /// <summary>
+    /// The file of the content directory a relative link in <paramref name="sourceFile"/> leads to, without its query
+    /// and fragment, or <see langword="null"/> for a link that is absolute, only a fragment, or leaves the directory.
+    /// </summary>
+    internal static string? SourceFileOf(string sourceFile, string url)
+    {
+        if (url.Length == 0 || url[0] is '/' or '#' or '?' || HasScheme(url))
+        {
+            return null;
+        }
+
+        var suffixStart = url.IndexOfAny(['?', '#']);
+        var relativeTarget = suffixStart < 0 ? url : url[..suffixStart];
 
         var segments = new List<string>(sourceFile.Split('/')[..^1]);
         foreach (var segment in relativeTarget.Split('/'))
@@ -252,7 +276,7 @@ public static class MarkdownTree
                 case "..":
                     if (segments.Count == 0)
                     {
-                        return url;
+                        return null;
                     }
 
                     segments.RemoveAt(segments.Count - 1);
@@ -263,14 +287,7 @@ public static class MarkdownTree
             }
         }
 
-        var target = string.Join('/', segments);
-        if (IsMarkdownFile(target))
-        {
-            return pathOf(target).Value + suffix;
-        }
-
-        var isDirectory = relativeTarget.EndsWith('/') && target.Length > 0;
-        return "/" + target + (isDirectory ? "/" : "") + suffix;
+        return string.Join('/', segments);
     }
 
     /// <summary>
