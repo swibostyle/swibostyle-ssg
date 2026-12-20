@@ -38,7 +38,7 @@ await site.WriteEpubAsync("dist/book.epub", new EpubBook
 
 本は、サイトの出力の別の書き出し方である。`GenerateAsync` がディレクトリに書くものを、`WriteEpubAsync` は 1 つの EPUB にまとめる。
 本のための別の組み立て方を作らなかったのは、ページ・生成する出力・ファイルの写しという 3 つの出力の種類が、本でもそのまま要るからである。
-見本は `samples/book/` にある。
+見本は `samples/book/` にある。見本は、組み立てと書き出しを `SitePreview.RunAsync` に関数として渡していて、`dotnet run -- serve` で[書きながら確かめられる](preview.md)。
 
 求められたときの描画（`SsgApp`）は使わない。本には配信のときに動くものが無いので、静的なサイトの入口（`StaticSite`）だけで足りる。
 

@@ -79,6 +79,7 @@ await site.GenerateAsync("dist");
 - `SwiboStyle.Ssg.TextImages` パッケージの `EpubBook.TextImages = new SkiaTextImages(new() { EmojiFont = "…", TextFont = "…" })` は、読む側が描けないことのある文字を画像にする。絵文字と、1 つの符号位置を持たない、濁点の付いたかな（`あ゛`）が対象。元の文字は、画像の `alt` に残る。フォントは、本が自分で用意したファイルを指す。
 - ひとつのプロジェクトから複数のものを作るときは、`builder.Target` に向き先の名前を入れる（たとえばビルド構成から。`BuildConfiguration.Of()` で読めるので、`dotnet run -c Print` で印刷版を作れる）。`@attribute [IncludeIf("print")]`・`[ExcludeIf("print")]` を付けたページと、メタデータの欄に `includeIf: print`・`excludeIf: print` と書いた Markdown は、名指しした向き先のときだけページになる。
 - `SwiboStyle.Ssg.Epub` パッケージの `site.WriteEpubAsync("book.epub", new EpubBook { ... })` は、同じ出力を EPUB 3 の本として書き出す。ページは XHTML のファイルになり、参照は書き換えられ、パッケージ文書と目次は読む順番から作られる。`samples/book/` が、この形で書いた本の見本。詳しくは [docs/design/book.md](docs/design/book.md)。
+- `return await SitePreview.RunAsync(args, async () => { /* ビルド */ return "dist/book.epub"; });` と書くと、プログラムがプレビューを持ちます。`dotnet run -- serve` で、ビルドが書き出したもの（ディレクトリ、または EPUB の中のファイル）を `http://localhost:5080/` で配り、ソースが変わるたびに同じプロセスの中でビルドをやり直し、ブラウザーで開いているページを読み込み直します。失敗したビルドは、ブラウザーに表示します。`dotnet watch run -- serve` なら、コードの変更にも追従します。`serve` が無ければ、これまでどおりビルドを 1 回動かします。詳しくは [docs/design/preview.md](docs/design/preview.md)。
 - 同じパスの出力が二つあれば、種類が違っていても、ビルドを止めます。
 
 理由は [docs/design/site-builder.md](docs/design/site-builder.md) にあります。
