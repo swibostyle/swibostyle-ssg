@@ -57,6 +57,7 @@ await site.GenerateAsync("dist");
 2. ルートに変数が無く、ファイルの名前でもないとき、残りは、クラスの名前ひとつ分である。
    クラスの名前が `Index` のときは、残りは無い。
 3. ルートに変数があるか、最後がファイルの名前（`/404.html`）のとき、残りは自由である。
+4. 向き先を名指ししたコンポーネント（`[IncludeIf]`・`[ExcludeIf]`）も、残りは自由である。ディレクトリの並びは、同じように検査する。
 
 | 置き場所 | `@page` | 結果 |
 | --- | --- | --- |
@@ -65,11 +66,16 @@ await site.GenerateAsync("dist");
 | `Pages/Guide/GettingStarted.razor` | `/guide/getting-started/` | 合う |
 | `Pages/Notes/NotePage.razor` | `/notes/{slug}/` | 合う（変数があるので、名前は自由） |
 | `Pages/NotFound.razor` | `/404.html` | 合う（ファイルの名前なので、名前は自由） |
+| `Pages/Xhtml/ColophonPrint.razor`（`[IncludeIf("print")]`） | `/xhtml/colophon/` | 合う（向き先を名指ししているので、名前は自由） |
 | `Pages/Guide/Index.razor` | `/manual/` | 合わない |
 | `Pages/Notes/Index.razor` | `/{section}/` | 合わない（ディレクトリの部分に変数） |
 
 守りたいのは「URL からファイルを探すとき、ディレクトリを順にたどれば着く」ことである。
 変数のあるルートで名前を自由にしたのは、クラスの名前に `{slug}` のような形を使えないためである。
+向き先を名指ししたコンポーネントで名前を自由にしたのは、向き先ごとに中身の違う同じページを、別のファイルに書けるようにするためである。
+`Colophon.razor`（印刷では外す）と `ColophonPrint.razor`（印刷だけに入れる）が、どちらも `/xhtml/colophon/` を名乗る。
+ひとつのビルドに入るのは片方だけなので、パスは重ならない。両方が入る書き方をすれば、出力の重なりの検査が止める。
+同じ名前のクラスは 2 つ作れないので、名前の一致を求めると、この書き方ができない。
 
 最初の引数は、`Pages/` を結び付けるパスである。`MapPages("/docs/", "Pages/")` なら、
 `Pages/Index.razor` のルートは `/docs/` でなければならない。

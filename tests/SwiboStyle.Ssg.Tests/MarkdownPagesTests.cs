@@ -113,6 +113,109 @@ public sealed class MarkdownPagesTests : IDisposable
             File.ReadAllText(Path.Combine(output, "index.html")));
     }
 
+    [Fact]
+    public async Task ServesAFileAtTheRouteOfItsFrontMatterAndLeadsLinksThere()
+    {
+        var pages = Path.Combine(_directory, "Pages");
+        Directory.CreateDirectory(Path.Combine(pages, "xhtml"));
+        File.WriteAllText(Path.Combine(pages, "xhtml", "p-010-contents.md"), "---\ntitle: Contents\nroute: /xhtml/contents/\n---\n\n[First](p-100-first.md#top) and [the cover](../cover.md).\n");
+        File.WriteAllText(Path.Combine(pages, "xhtml", "p-100-first.md"), "---\noutputFileName: first\n---\n\nBack to the [contents](./p-010-contents.md).\n");
+        File.WriteAllText(Path.Combine(pages, "cover.md"), "---\nroute: /\n---\nCover\n");
+        await using var site = StaticSite.CreateBuilder().Build();
+
+        var documents = site.MapMarkdownPages<MarkdownLayout>(pages);
+        var output = Path.Combine(_directory, "dist");
+        var written = await site.GenerateAsync(output);
+
+        Assert.Equal(["/", "/xhtml/contents/", "/xhtml/first/"], documents.Select(document => document.Path.Value));
+        Assert.Equal(["index.html", "xhtml/contents/index.html", "xhtml/first/index.html"], written.Order(StringComparer.Ordinal));
+        Assert.Contains("<a href=\"/xhtml/first/#top\">First</a> and <a href=\"/\">the cover</a>", File.ReadAllText(Path.Combine(output, "xhtml", "contents", "index.html")));
+        Assert.Contains("<a href=\"/xhtml/contents/\">contents</a>", File.ReadAllText(Path.Combine(output, "xhtml", "first", "index.html")));
+    }
+
+    [Theory]
+    [InlineData("route: contents", "has to be a path that starts and ends with '/'")]
+    [InlineData("route: /contents", "has to be a path that starts and ends with '/'")]
+    [InlineData("route: /notes/{slug}/", "has to be a path that starts and ends with '/'")]
+    [InlineData("route: /contents//", "has to be a path that starts and ends with '/'")]
+    [InlineData("route: /contents/../", "has to be a path that starts and ends with '/'")]
+    [InlineData("outputFileName: guide/contents", "has to be one name")]
+    [InlineData("outputFileName: ..", "has to be one name")]
+    [InlineData("route: /contents/\noutputFileName: contents", "has both 'route' and 'outputFileName'")]
+    public void RefusesARouteThatIsNotAPagePath(string frontMatter, string expectedReason)
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => MarkdownTree.Convert("guide/p-010.md", $"---\n{frontMatter}\n---\nText\n"));
+
+        Assert.StartsWith("guide/p-010.md: ", error.Message, StringComparison.Ordinal);
+        Assert.Contains(expectedReason, error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task FindsTheRouteOfAFileWhoseNameALinkWritesPercentEncoded()
+    {
+        var pages = Path.Combine(_directory, "Pages");
+        Directory.CreateDirectory(pages);
+        File.WriteAllText(Path.Combine(pages, "my guide.md"), "---\nroute: /guide/\n---\nGuide\n");
+        File.WriteAllText(Path.Combine(pages, "start.md"), "Read the [guide](my%20guide.md?from=start#top).\n");
+        await using var site = StaticSite.CreateBuilder().Build();
+        site.MapMarkdownPages<MarkdownLayout>(pages);
+        var output = Path.Combine(_directory, "dist");
+
+        await site.GenerateAsync(output);
+
+        Assert.Contains("<a href=\"/guide/?from=start#top\">guide</a>", File.ReadAllText(Path.Combine(output, "start", "index.html")));
+    }
+
+    [Fact]
+    public async Task StopsWhenTwoFilesOfOneBuildHaveTheSameRoute()
+    {
+        var pages = Path.Combine(_directory, "Pages");
+        Directory.CreateDirectory(pages);
+        File.WriteAllText(Path.Combine(pages, "colophon-epub.md"), "---\nroute: /colophon/\n---\nE-book\n");
+        File.WriteAllText(Path.Combine(pages, "colophon-print.md"), "---\nroute: /colophon/\n---\nPrint\n");
+        await using var site = StaticSite.CreateBuilder().Build();
+        site.MapMarkdownPages<MarkdownLayout>(pages);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => site.GenerateAsync(Path.Combine(_directory, "dist")));
+
+        Assert.Contains("colophon/index.html", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task LetsFilesForDifferentTargetsShareARoute()
+    {
+        var pages = Path.Combine(_directory, "Pages");
+        Directory.CreateDirectory(pages);
+        File.WriteAllText(Path.Combine(pages, "colophon-epub.md"), "---\nroute: /colophon/\nexcludeIf: print\n---\nE-book\n");
+        File.WriteAllText(Path.Combine(pages, "colophon-print.md"), "---\nroute: /colophon/\nincludeIf: print\n---\nPrint\n");
+        var builder = StaticSite.CreateBuilder();
+        builder.Target = "print";
+        await using var site = builder.Build();
+
+        var documents = site.MapMarkdownPages<MarkdownLayout>(pages);
+        var output = Path.Combine(_directory, "dist");
+        await site.GenerateAsync(output);
+
+        Assert.Equal(["colophon-print.md"], documents.Select(document => document.SourceFile));
+        Assert.Contains("Print", File.ReadAllText(Path.Combine(output, "colophon", "index.html")));
+    }
+
+    [Fact]
+    public async Task ListsTheDocumentsByDisplayOrderAndThenBySourcePath()
+    {
+        var pages = Path.Combine(_directory, "Pages");
+        Directory.CreateDirectory(pages);
+        File.WriteAllText(Path.Combine(pages, "afterword.md"), "---\ndisplayOrder: 2147483647\n---\nAfterword\n");
+        File.WriteAllText(Path.Combine(pages, "beta.md"), "Beta\n");
+        File.WriteAllText(Path.Combine(pages, "alpha.md"), "Alpha\n");
+        File.WriteAllText(Path.Combine(pages, "preface.md"), "---\ndisplayOrder: 10\n---\nPreface\n");
+        await using var site = StaticSite.CreateBuilder().Build();
+
+        var documents = site.MapMarkdownPages<MarkdownLayout>(pages);
+
+        Assert.Equal(["preface.md", "afterword.md", "alpha.md", "beta.md"], documents.Select(document => document.SourceFile));
+    }
+
     [Theory]
     [InlineData(null, new[] { "/both/", "/not-print/" })]
     [InlineData("epub", new[] { "/both/", "/epub-only/", "/not-print/", "/several/" })]

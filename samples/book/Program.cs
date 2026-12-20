@@ -34,7 +34,7 @@ return await SitePreview.RunAsync(args, async () =>
         [
             new("/xhtml/cover/", "表紙") { Landmark = "cover", InNavigation = false },
             .. EpubSpineItem.FromDocuments(chapters),
-            new(Book.Target == "print" ? "/xhtml/colophon-print/" : "/xhtml/colophon/", "奥付"),
+            new("/xhtml/colophon/", "奥付"),
         ],
     });
 
