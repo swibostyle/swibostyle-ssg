@@ -99,6 +99,11 @@ public static class EpubChecker
                 .GroupBy(entry => entry.FullName, StringComparer.Ordinal)
                 .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
 
+            if (found.Count == 0 && entries.TryGetValue("mimetype", out var mimetype) && mimetype.Length != MediaType.Length)
+            {
+                Error(Mimetype, $"The content of 'mimetype' has to be exactly '{MediaType}', with nothing before or after it.");
+            }
+
             if (PackageFile(entries, Error) is not { } packageFile || Load(entries[packageFile], packageFile, Package, Error) is not { Root: { } package })
             {
                 return found;
@@ -168,6 +173,11 @@ public static class EpubChecker
             if (navigation != 1)
             {
                 Error(Properties, $"Exactly one manifest item has to carry the property 'nav'; {navigation.ToString(CultureInfo.InvariantCulture)} do.", packageFile, package.Element(Opf + "manifest") ?? package);
+            }
+
+            foreach (var item in items.Values.Where(item => item.Properties.Contains("nav") && item.MediaType != XhtmlType))
+            {
+                Error(Properties, $"The item that carries the property 'nav' has to be an XHTML page; this one is '{item.MediaType}'.", packageFile, item.Element);
             }
 
             var pages = new Dictionary<string, XDocument>(StringComparer.Ordinal);
@@ -311,7 +321,7 @@ public static class EpubChecker
         if (modified.Count != 1
             || !DateTime.TryParseExact(modified[0].Value.Trim(), "yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out _))
         {
-            error(Package, "The metadata needs exactly one dcterms:modified, written as 2026-01-02T03:04:05Z.", packageFile, modified.Count > 0 ? modified[0] : metadata);
+            error(Package, "The metadata needs exactly one dcterms:modified, in UTC and to the second, in the form YYYY-MM-DDThh:mm:ssZ.", packageFile, modified.Count > 0 ? modified[0] : metadata);
         }
 
         if (package.Element(Opf + "manifest") is null)
@@ -367,7 +377,7 @@ public static class EpubChecker
     /// <summary>The path inside the book a relative URL leads to, or <see langword="null"/> when it leaves the book.</summary>
     private static string? Resolve(string directory, string url)
     {
-        var segments = new List<string>(directory.Split('/', StringSplitOptions.RemoveEmptyEntries));
+        var segments = url.StartsWith('/') ? [] : new List<string>(directory.Split('/', StringSplitOptions.RemoveEmptyEntries));
         foreach (var segment in Uri.UnescapeDataString(url).Split('/'))
         {
             switch (segment)

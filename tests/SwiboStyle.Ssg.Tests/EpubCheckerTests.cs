@@ -44,7 +44,7 @@ public sealed class EpubCheckerTests : IDisposable
         <!DOCTYPE html>
         <html xmlns="http://www.w3.org/1999/xhtml">
         <head><title>First</title><link rel="stylesheet" href="../style/book.css" /></head>
-        <body><h1 id="start">First</h1><p><a href="#start">Top</a> <a href="https://example.com/">Out</a></p></body>
+        <body><h1 id="start">First</h1><p><a href="#start">Top</a> <a href="/item/nav.xhtml">Contents</a> <a href="https://example.com/">Out</a></p></body>
         </html>
         """;
 
@@ -134,7 +134,7 @@ public sealed class EpubCheckerTests : IDisposable
             [
                 $"{EpubFile}/item/package.opf(3,4): error SSG203: The metadata needs a dc:title with a value.",
                 $"{EpubFile}/item/package.opf(2,2): error SSG203: The attribute 'unique-identifier' of the package has to name the id of a dc:identifier.",
-                $"{EpubFile}/item/package.opf(7,6): error SSG203: The metadata needs exactly one dcterms:modified, written as 2026-01-02T03:04:05Z.",
+                $"{EpubFile}/item/package.opf(7,6): error SSG203: The metadata needs exactly one dcterms:modified, in UTC and to the second, in the form YYYY-MM-DDThh:mm:ssZ.",
                 $"{EpubFile}/item/package.opf(15,6): error SSG204: The spine names 'second', and no manifest item has that id.",
             ],
             Found());
@@ -203,6 +203,12 @@ public sealed class EpubCheckerTests : IDisposable
                 "item/text/first.xhtml: The page contains a script or a form, so its manifest item has to carry the property 'scripted'.",
             ],
             EpubChecker.Check(EpubFile).Where(found => found.Id == EpubChecker.Properties).Select(found => $"{found.File![(EpubFile.Length + 1)..]}: {found.Message}"));
+
+        files["item/package.opf"] = Package
+            .Replace(" properties=\"nav\"", "", StringComparison.Ordinal)
+            .Replace("media-type=\"text/css\"", "media-type=\"text/css\" properties=\"nav\"", StringComparison.Ordinal);
+        Write(files);
+        Assert.Contains(Found(), line => line.Contains("The item that carries the property 'nav' has to be an XHTML page; this one is 'text/css'.", StringComparison.Ordinal));
 
         files["item/package.opf"] = Package.Replace(" properties=\"nav\"", "", StringComparison.Ordinal);
         Write(files);
