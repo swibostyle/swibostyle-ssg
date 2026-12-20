@@ -168,3 +168,35 @@ namespace SwiboStyle.Ssg.Tests.TargetPages
     [ExcludeIf("print")]
     public sealed class NotPrint : ComponentBase;
 }
+
+namespace SwiboStyle.Ssg.Tests.SharedRoutePages
+{
+    [Route("/colophon/")]
+    [ExcludeIf("print")]
+    public sealed class Colophon : ComponentBase
+    {
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder builder)
+            => builder.AddContent(0, "for the e-book");
+    }
+
+    [Route("/colophon/")]
+    [IncludeIf("print")]
+    public sealed class ColophonPrint : ComponentBase
+    {
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder builder)
+            => builder.AddContent(0, "for print");
+    }
+}
+
+namespace SwiboStyle.Ssg.Tests.MisnamedPages
+{
+    [Route("/elsewhere/")]
+    public sealed class Colophon : ComponentBase;
+}
+
+namespace SwiboStyle.Ssg.Tests.MisplacedTargetPages.Inner
+{
+    [Route("/colophon/")]
+    [IncludeIf("print")]
+    public sealed class ColophonPrint : ComponentBase;
+}

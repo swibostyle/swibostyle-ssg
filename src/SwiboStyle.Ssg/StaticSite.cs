@@ -63,7 +63,8 @@ public sealed class StaticSite : IAsyncDisposable
     /// </para>
     /// <para>
     /// A component with <see cref="IncludeIfAttribute"/> or <see cref="ExcludeIfAttribute"/> is mapped only when it is for the
-    /// <see cref="Target"/> of the site.
+    /// <see cref="Target"/> of the site. Such a component is free in the last part of its route as well, so that two components,
+    /// each for other targets, can be the same page: <c>Colophon.razor</c> and <c>ColophonPrint.razor</c> both at <c>/colophon/</c>.
     /// </para>
     /// </remarks>
     /// <exception cref="ArgumentException">The path prefix is not a directory-style site path.</exception>
@@ -92,9 +93,10 @@ public sealed class StaticSite : IAsyncDisposable
 
                 var templates = RoutePattern.DeclaredBy(component);
                 string[] directories = [.. prefixSegments, .. Segments(component.Namespace![pagesNamespace.Length..], '.').Select(ToKebabCase)];
+                var namesTargets = component.IsDefined(typeof(IncludeIfAttribute), inherit: false) || component.IsDefined(typeof(ExcludeIfAttribute), inherit: false);
                 foreach (var template in templates)
                 {
-                    CheckLocation(component, template, directories);
+                    CheckLocation(component, template, directories, nameIsFree: namesTargets);
                 }
 
                 outputs.AddRange(PagesOf(component, templates, values: null));
@@ -262,7 +264,7 @@ public sealed class StaticSite : IAsyncDisposable
                 && (typeNamespace == pagesNamespace || typeNamespace.StartsWith(pagesNamespace + ".", StringComparison.Ordinal)))
             .OrderBy(type => type.FullName, StringComparer.Ordinal);
 
-    private static void CheckLocation(Type component, string template, string[] directories)
+    private static void CheckLocation(Type component, string template, string[] directories, bool nameIsFree)
     {
         var segments = Segments(template);
         var inDirectories = segments.Take(directories.Length).ToArray();
@@ -274,7 +276,7 @@ public sealed class StaticSite : IAsyncDisposable
                 : $"{component} has the route '{template}', but its location needs a route that starts with '{directoryPath}'.");
         }
 
-        if (segments.Any(IsParameter) || Page.NamesFile(segments.LastOrDefault() ?? ""))
+        if (nameIsFree || segments.Any(IsParameter) || Page.NamesFile(segments.LastOrDefault() ?? ""))
         {
             return;
         }

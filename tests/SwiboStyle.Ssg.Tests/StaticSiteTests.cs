@@ -360,6 +360,37 @@ public sealed class StaticSiteTests : IDisposable
         Assert.Equal(expectedFiles, await site.GenerateAsync(_directory));
     }
 
+    [Theory]
+    [InlineData("epub", "for the e-book")]
+    [InlineData("print", "for print")]
+    public async Task LetsTwoComponentsForDifferentTargetsBeTheSamePage(string target, string expected)
+    {
+        var builder = StaticSite.CreateBuilder();
+        builder.Target = target;
+        await using var site = builder.Build();
+        site.MapPages("/", "SharedRoutePages/", typeof(NotePage).Assembly, RootNamespace);
+
+        Assert.Equal(["colophon/index.html"], await site.GenerateAsync(_directory));
+        Assert.Contains(expected, File.ReadAllText(Path.Combine(_directory, "colophon", "index.html")));
+    }
+
+    [Fact]
+    public async Task StillChecksTheNameOfAComponentThatNamesNoTargetAndTheDirectoryOfOneThatDoes()
+    {
+        var builder = StaticSite.CreateBuilder();
+        builder.Target = "print";
+        await using var misnamed = builder.Build();
+        misnamed.MapPages("/", "MisnamedPages/", typeof(NotePage).Assembly, RootNamespace);
+        await using var misplaced = builder.Build();
+        misplaced.MapPages("/", "MisplacedTargetPages/", typeof(NotePage).Assembly, RootNamespace);
+
+        var name = await Assert.ThrowsAsync<InvalidOperationException>(() => misnamed.GenerateAsync(_directory));
+        var place = await Assert.ThrowsAsync<InvalidOperationException>(() => misplaced.GenerateAsync(_directory));
+
+        Assert.Contains("needs the route '/colophon/'", name.Message, StringComparison.Ordinal);
+        Assert.Contains("needs a route that starts with '/inner/'", place.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ReadsTheBuildConfigurationOfAnAssembly()
         => Assert.Contains(BuildConfiguration.Of(typeof(NotePage).Assembly), new[] { "Debug", "Release" });
