@@ -10,6 +10,7 @@ namespace SwiboStyle.Ssg;
 internal sealed class PreviewSession(Func<Task<string>> build, TextWriter log)
 {
     public const string EventsPath = "/__preview/events";
+    private static readonly TimeSpan Settling = TimeSpan.FromMilliseconds(300);
 
     private readonly string _run = Guid.NewGuid().ToString("N")[..8];
     private readonly SemaphoreSlim _building = new(1, 1);
@@ -17,6 +18,7 @@ internal sealed class PreviewSession(Func<Task<string>> build, TextWriter log)
     private PreviewOutput? _output;
     private Exception? _error;
     private int _builds;
+    private long _ended;
     private TaskCompletionSource _changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>Names the build whose result is served now. It differs between builds, and between runs of the program.</summary>
@@ -24,6 +26,12 @@ internal sealed class PreviewSession(Func<Task<string>> build, TextWriter log)
 
     /// <summary>The full path of what the last successful build wrote.</summary>
     public string? OutputLocation => _output?.Location;
+
+    /// <summary>
+    /// Whether a build is running, or ended a moment ago. Until a build has succeeded, nothing says where the output is,
+    /// so the changes seen meanwhile are taken to be the build's own.
+    /// </summary>
+    public bool IsBuilding => _building.CurrentCount == 0 || Stopwatch.GetElapsedTime(Volatile.Read(ref _ended)) < Settling;
 
     /// <summary>Runs the build, and serves what it wrote from then on. A build that throws is shown in place of every page.</summary>
     /// <returns>Whether the build succeeded.</returns>
@@ -54,6 +62,7 @@ internal sealed class PreviewSession(Func<Task<string>> build, TextWriter log)
             }
 
             changed.SetResult();
+            Volatile.Write(ref _ended, Stopwatch.GetTimestamp());
             return _error is null;
         }
         finally

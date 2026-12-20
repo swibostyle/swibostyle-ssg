@@ -80,7 +80,10 @@ public sealed class SitePreviewTests : IDisposable
         Assert.Equal("text/html", home.Content.Headers.ContentType!.MediaType);
         Assert.Contains("<p>home</p>", await home.Content.ReadAsStringAsync());
         Assert.Contains("<p>guide</p>", await _client.GetStringAsync(origin + "/guide/"));
-        Assert.Contains("<p>guide</p>", await _client.GetStringAsync(origin + "/guide"));
+
+        var withoutSlash = await _client.GetAsync(origin + "/guide");
+        Assert.Equal("/guide/", withoutSlash.RequestMessage!.RequestUri!.AbsolutePath);
+        Assert.Contains("<p>guide</p>", await withoutSlash.Content.ReadAsStringAsync());
 
         var style = await _client.GetAsync(origin + "/style.css");
         Assert.Equal("text/css", style.Content.Headers.ContentType!.MediaType);
@@ -97,6 +100,8 @@ public sealed class SitePreviewTests : IDisposable
         var plain = await _client.GetAsync(origin + "/missing/");
         Assert.Equal(HttpStatusCode.NotFound, plain.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync(origin + "/%2e%2e/src/index.txt")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync(origin + "/C:/Windows/win.ini")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync(origin + "/..%5Csrc%5Cindex.txt")).StatusCode);
 
         Write("404.txt", "no such page");
         var own = await WaitForAsync(origin + "/missing/", body => body.Contains("no such page", StringComparison.Ordinal));
@@ -167,6 +172,27 @@ public sealed class SitePreviewTests : IDisposable
         await Task.Delay(1000);
 
         Assert.Equal(before, builds);
+    }
+
+    [Fact]
+    public async Task DoesNotBuildAgainForWhatAFailingBuildWroteBeforeAnyBuildSucceeded()
+    {
+        Write("index.txt", "home");
+        var builds = 0;
+        var origin = await ServeAsync(
+            async () =>
+            {
+                builds++;
+                await CopyAsHtml();
+                throw new InvalidOperationException("a later page fails");
+            },
+            watch: _directory);
+        await Task.Delay(600);
+        Write("index.txt", "edited");
+        await WaitForAsync(origin + "/", _ => builds >= 2);
+        await Task.Delay(1500);
+
+        Assert.Equal(2, builds);
     }
 
     [Fact]

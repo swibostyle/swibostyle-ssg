@@ -93,7 +93,7 @@ internal abstract partial class PreviewOutput
     public static PreviewResponse Failure(Exception error)
         => Html(500, "The build failed", $"<pre>{WebUtility.HtmlEncode(error.ToString())}</pre>");
 
-    private static bool IsSafe(string path) => !path.Split('/').Contains("..") && !path.Contains('\\') && !path.Contains('\0');
+    private static bool IsSafe(string path) => !path.Split('/').Contains("..") && path.IndexOfAny(['\\', ':', '\0']) < 0;
 
     private sealed class DirectoryOutput(string root) : PreviewOutput
     {
@@ -107,13 +107,17 @@ internal abstract partial class PreviewOutput
             }
 
             var relative = path.TrimStart('/');
+            if (relative.Length > 0 && !relative.EndsWith('/') && Existing(relative + "/index.html") is not null)
+            {
+                return new(301, ContentTypes[".txt"], []) { Location = "/" + string.Join('/', relative.Split('/').Select(Uri.EscapeDataString)) + "/" };
+            }
+
             string[] candidates = relative.Length == 0 || relative.EndsWith('/')
                 ? [relative + "index.html"]
-                : [relative, relative + "/index.html", relative + ".html"];
+                : [relative, relative + ".html"];
             foreach (var candidate in candidates)
             {
-                var file = Path.Combine(root, candidate.Replace('/', Path.DirectorySeparatorChar));
-                if (File.Exists(file))
+                if (Existing(candidate) is { } file)
                 {
                     return Served(file, File.ReadAllBytes(file));
                 }
@@ -123,6 +127,13 @@ internal abstract partial class PreviewOutput
             return File.Exists(notFound)
                 ? new(404, ContentTypes[".html"], File.ReadAllBytes(notFound))
                 : NotFound(path);
+        }
+
+        /// <summary>The file of the output at a relative path, when there is one and it is inside the output.</summary>
+        private string? Existing(string relative)
+        {
+            var file = Path.GetFullPath(Path.Join(root, relative.Replace('/', Path.DirectorySeparatorChar)));
+            return file.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal) && File.Exists(file) ? file : null;
         }
     }
 

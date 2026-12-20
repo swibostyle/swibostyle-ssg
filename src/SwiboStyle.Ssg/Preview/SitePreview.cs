@@ -105,7 +105,9 @@ public static class SitePreview
         using var quiet = new Timer(_ => _ = session.RebuildAsync());
         void Changed(string file)
         {
-            if (Directory.Exists(file) || !Matters(watched, file, session.OutputLocation))
+            if (Directory.Exists(file)
+                || !Matters(watched, file, session.OutputLocation)
+                || (session.OutputLocation is null && session.IsBuilding))
             {
                 return;
             }
@@ -180,6 +182,11 @@ public static class SitePreview
 
             var answer = await session.RespondAsync(path);
             response.StatusCode = answer.Status;
+            if (answer.Location is not null)
+            {
+                response.RedirectLocation = answer.Location;
+            }
+
             response.ContentType = answer.ContentType;
             response.ContentLength64 = answer.Body.Length;
             if (context.Request.HttpMethod != "HEAD")
