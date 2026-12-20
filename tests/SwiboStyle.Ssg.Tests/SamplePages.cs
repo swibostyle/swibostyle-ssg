@@ -169,6 +169,15 @@ namespace SwiboStyle.Ssg.Tests.TargetPages
     public sealed class NotPrint : ComponentBase;
 }
 
+namespace SwiboStyle.Ssg.Tests.PrintOnly
+{
+    /// <summary>A page that names its target for the components derived from it.</summary>
+    [IncludeIf("print")]
+    public abstract class PrintPage : ComponentBase
+    {
+    }
+}
+
 namespace SwiboStyle.Ssg.Tests.SharedRoutePages
 {
     [Route("/colophon/")]
@@ -180,8 +189,7 @@ namespace SwiboStyle.Ssg.Tests.SharedRoutePages
     }
 
     [Route("/colophon/")]
-    [IncludeIf("print")]
-    public sealed class ColophonPrint : ComponentBase
+    public sealed class ColophonPrint : SwiboStyle.Ssg.Tests.PrintOnly.PrintPage
     {
         protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder builder)
             => builder.AddContent(0, "for print");

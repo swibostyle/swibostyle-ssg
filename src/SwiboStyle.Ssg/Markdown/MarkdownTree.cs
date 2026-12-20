@@ -60,9 +60,18 @@ public static class MarkdownTree
             StringComparer.Ordinal);
 
         return sourceFiles
-            .Select(sourceFile => Convert(sourceFile, texts[sourceFile], options, target => paths.TryGetValue(target, out var path) ? path : SitePathFor(target)))
+            .Select(sourceFile => Convert(sourceFile, texts[sourceFile], options, target => PathOf(paths, target)))
             .ToList();
     }
+
+    /// <summary>
+    /// The path of the page a link leads to. A link may write the name of the file percent-encoded
+    /// (<c>my%20guide.md</c>), so the name is also looked up decoded.
+    /// </summary>
+    private static SitePath PathOf(Dictionary<string, SitePath> paths, string target)
+        => paths.TryGetValue(target, out var path) || paths.TryGetValue(Uri.UnescapeDataString(target), out path)
+            ? path
+            : SitePathFor(target);
 
     /// <summary>Whether a file is treated as Markdown, judged by its extension without regard to case.</summary>
     public static bool IsMarkdownFile(string file)
@@ -184,9 +193,18 @@ public static class MarkdownTree
 
         if (route is not null)
         {
-            return route.StartsWith('/') && route.EndsWith('/') && route.IndexOfAny(['?', '#', '{']) < 0 && SitePath.Parse(route) is { IsDirectory: true } path
-                ? path
-                : throw new InvalidOperationException($"{sourceFile}: '{RouteKey}: {route}' has to be a path that starts and ends with '/', such as '/guide/contents/'.");
+            try
+            {
+                if (route.StartsWith('/') && route.EndsWith('/') && route.IndexOfAny(['?', '#', '{']) < 0 && SitePath.Parse(route) is { IsDirectory: true } path)
+                {
+                    return path;
+                }
+            }
+            catch (ArgumentException)
+            {
+            }
+
+            throw new InvalidOperationException($"{sourceFile}: '{RouteKey}: {route}' has to be a path that starts and ends with '/', such as '/guide/contents/'.");
         }
 
         if (name is null)
