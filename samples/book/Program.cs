@@ -4,36 +4,40 @@ using SwiboStyle.Ssg.Markdown;
 using SwiboStyle.Ssg.Samples.Book;
 using SwiboStyle.Ssg.Samples.Book.Components;
 
-var epubFile = args.Length > 0 ? args[0] : $"dist/book-{Book.Target}.epub";
+var epubFile = args is [var file] && !SitePreview.IsRequested(args) ? file : $"dist/book-{Book.Target}.epub";
 
-var builder = StaticSite.CreateBuilder();
-builder.Target = Book.Target;
-await using var site = builder.Build();
-var chapters = site.MapMarkdownPages<ChapterPage>("Pages", Book.Markdown, typeof(Book).Assembly);
-site.MapPages("/", "Pages/", typeof(Book).Assembly);
-site.MapFiles("/", "Pages", file =>
-    !file.EndsWith(".md", StringComparison.Ordinal)
-    && !file.EndsWith(".razor", StringComparison.Ordinal)
-    && (Book.Target == "print" || file != "style/print.css"));
-
-var files = await site.WriteEpubAsync(epubFile, new EpubBook
+return await SitePreview.RunAsync(args, async () =>
 {
-    Title = Book.Title,
-    Identifier = "urn:uuid:5b0f6f0e-6f0b-4c53-9d0b-2f7f3f1f6a11",
-    Language = "ja",
-    Authors = ["架空 太郎"],
-    Publisher = "見本出版",
-    Modified = new DateTimeOffset(2026, 12, 18, 0, 0, 0, TimeSpan.Zero),
-    PageProgression = EpubPageProgression.RightToLeft,
-    PrimaryWritingMode = "vertical-rl",
-    CoverImage = "/image/cover.svg",
-    ContentsTitle = "目次",
-    Spine =
-    [
-        new("/xhtml/cover/", "表紙") { Landmark = "cover", InNavigation = false },
-        .. EpubSpineItem.FromDocuments(chapters),
-        new(Book.Target == "print" ? "/xhtml/colophon-print/" : "/xhtml/colophon/", "奥付"),
-    ],
-});
+    var builder = StaticSite.CreateBuilder();
+    builder.Target = Book.Target;
+    await using var site = builder.Build();
+    var chapters = site.MapMarkdownPages<ChapterPage>("Pages", Book.Markdown, typeof(Book).Assembly);
+    site.MapPages("/", "Pages/", typeof(Book).Assembly);
+    site.MapFiles("/", "Pages", file =>
+        !file.EndsWith(".md", StringComparison.Ordinal)
+        && !file.EndsWith(".razor", StringComparison.Ordinal)
+        && (Book.Target == "print" || file != "style/print.css"));
 
-Console.WriteLine($"Wrote {files.Count} files to {epubFile}.");
+    var files = await site.WriteEpubAsync(epubFile, new EpubBook
+    {
+        Title = Book.Title,
+        Identifier = "urn:uuid:5b0f6f0e-6f0b-4c53-9d0b-2f7f3f1f6a11",
+        Language = "ja",
+        Authors = ["架空 太郎"],
+        Publisher = "見本出版",
+        Modified = new DateTimeOffset(2026, 12, 18, 0, 0, 0, TimeSpan.Zero),
+        PageProgression = EpubPageProgression.RightToLeft,
+        PrimaryWritingMode = "vertical-rl",
+        CoverImage = "/image/cover.svg",
+        ContentsTitle = "目次",
+        Spine =
+        [
+            new("/xhtml/cover/", "表紙") { Landmark = "cover", InNavigation = false },
+            .. EpubSpineItem.FromDocuments(chapters),
+            new(Book.Target == "print" ? "/xhtml/colophon-print/" : "/xhtml/colophon/", "奥付"),
+        ],
+    });
+
+    Console.WriteLine($"Wrote {files.Count} files to {epubFile}.");
+    return epubFile;
+});
