@@ -136,7 +136,7 @@ public static class MarkdownTree
 
     /// <summary>The syntax tree of Markdown as the site reads it, for checks that look at the source.</summary>
     internal static Markdig.Syntax.MarkdownDocument ParseSyntax(string markdown, MarkdownOptions options)
-        => Markdig.Markdown.Parse(markdown, Pipelines.GetOrAdd(options, CreatePipeline));
+        => Parse(markdown, Pipelines.GetOrAdd(options, CreatePipeline));
 
     private static Markdig.Syntax.MarkdownDocument Parse(string markdown, MarkdownPipeline pipeline)
     {
