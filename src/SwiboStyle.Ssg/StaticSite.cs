@@ -93,7 +93,7 @@ public sealed class StaticSite : IAsyncDisposable
 
                 var templates = RoutePattern.DeclaredBy(component);
                 string[] directories = [.. prefixSegments, .. Segments(component.Namespace![pagesNamespace.Length..], '.').Select(ToKebabCase)];
-                var namesTargets = component.IsDefined(typeof(IncludeIfAttribute), inherit: false) || component.IsDefined(typeof(ExcludeIfAttribute), inherit: false);
+                var namesTargets = component.IsDefined(typeof(IncludeIfAttribute), inherit: true) || component.IsDefined(typeof(ExcludeIfAttribute), inherit: true);
                 foreach (var template in templates)
                 {
                     CheckLocation(component, template, directories, nameIsFree: namesTargets);

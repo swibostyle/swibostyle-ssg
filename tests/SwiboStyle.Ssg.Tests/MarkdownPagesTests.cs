@@ -137,6 +137,8 @@ public sealed class MarkdownPagesTests : IDisposable
     [InlineData("route: contents", "has to be a path that starts and ends with '/'")]
     [InlineData("route: /contents", "has to be a path that starts and ends with '/'")]
     [InlineData("route: /notes/{slug}/", "has to be a path that starts and ends with '/'")]
+    [InlineData("route: /contents//", "has to be a path that starts and ends with '/'")]
+    [InlineData("route: /contents/../", "has to be a path that starts and ends with '/'")]
     [InlineData("outputFileName: guide/contents", "has to be one name")]
     [InlineData("outputFileName: ..", "has to be one name")]
     [InlineData("route: /contents/\noutputFileName: contents", "has both 'route' and 'outputFileName'")]
@@ -146,6 +148,22 @@ public sealed class MarkdownPagesTests : IDisposable
 
         Assert.StartsWith("guide/p-010.md: ", error.Message, StringComparison.Ordinal);
         Assert.Contains(expectedReason, error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task FindsTheRouteOfAFileWhoseNameALinkWritesPercentEncoded()
+    {
+        var pages = Path.Combine(_directory, "Pages");
+        Directory.CreateDirectory(pages);
+        File.WriteAllText(Path.Combine(pages, "my guide.md"), "---\nroute: /guide/\n---\nGuide\n");
+        File.WriteAllText(Path.Combine(pages, "start.md"), "Read the [guide](my%20guide.md?from=start#top).\n");
+        await using var site = StaticSite.CreateBuilder().Build();
+        site.MapMarkdownPages<MarkdownLayout>(pages);
+        var output = Path.Combine(_directory, "dist");
+
+        await site.GenerateAsync(output);
+
+        Assert.Contains("<a href=\"/guide/?from=start#top\">guide</a>", File.ReadAllText(Path.Combine(output, "start", "index.html")));
     }
 
     [Fact]
@@ -187,7 +205,7 @@ public sealed class MarkdownPagesTests : IDisposable
     {
         var pages = Path.Combine(_directory, "Pages");
         Directory.CreateDirectory(pages);
-        File.WriteAllText(Path.Combine(pages, "afterword.md"), "---\ndisplayOrder: 900\n---\nAfterword\n");
+        File.WriteAllText(Path.Combine(pages, "afterword.md"), "---\ndisplayOrder: 2147483647\n---\nAfterword\n");
         File.WriteAllText(Path.Combine(pages, "beta.md"), "Beta\n");
         File.WriteAllText(Path.Combine(pages, "alpha.md"), "Alpha\n");
         File.WriteAllText(Path.Combine(pages, "preface.md"), "---\ndisplayOrder: 10\n---\nPreface\n");

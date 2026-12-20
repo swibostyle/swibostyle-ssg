@@ -153,7 +153,8 @@ public static class MarkdownPages
     /// </summary>
     private static List<MarkdownDocument> InDisplayOrder(IEnumerable<MarkdownDocument> documents)
         => [.. documents
-            .OrderBy(document => document.Metadata.GetInteger(DisplayOrderKey) ?? int.MaxValue)
+            .OrderBy(document => document.Metadata.GetInteger(DisplayOrderKey) is null)
+            .ThenBy(document => document.Metadata.GetInteger(DisplayOrderKey))
             .ThenBy(document => document.SourceFile, StringComparer.Ordinal)];
 
     private static bool IsForTarget(StaticSite site, MarkdownMetadata metadata)
