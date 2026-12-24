@@ -14,8 +14,15 @@ if (args is ["lint"])
 }
 
 // dotnet run -c Print -- pdf also makes a PDF of the book that was written (it needs Chrome, Chromium or Edge; SWIBO_BROWSER names it).
+// dotnet run -c Print -- pdf press also converts that PDF for a press with Ghostscript (SWIBO_GHOSTSCRIPT says how to run it).
 var makePdf = args is ["pdf", ..];
 if (makePdf)
+{
+    args = args[1..];
+}
+
+var forPress = makePdf && args is ["press", ..];
+if (forPress)
 {
     args = args[1..];
 }
@@ -82,6 +89,13 @@ return await SitePreview.RunAsync(args, async () =>
             },
         });
         BookPdfChecker.Check(pdfFile).Write();
+        if (forPress)
+        {
+            var pressFile = Path.ChangeExtension(pdfFile, ".press.pdf");
+            await BookPdfPress.WriteAsync(pdfFile, pressFile);
+            BookPdfChecker.Check(pressFile, rgb: true).Write();
+            Console.WriteLine($"Wrote {pressFile}.");
+        }
         Console.WriteLine($"Wrote {pdfFile}.");
     }
 
