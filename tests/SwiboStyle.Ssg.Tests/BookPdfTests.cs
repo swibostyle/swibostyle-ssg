@@ -48,7 +48,7 @@ public sealed class BookPdfTests : IDisposable
     private string Pdf => Path.Combine(_directory, "out", "book.pdf");
 
     private static string? Browser =>
-        Environment.GetEnvironmentVariable("SWIBO_BROWSER") is { Length: > 0 } set
+        Environment.GetEnvironmentVariable("SWIBO_TEST_BROWSER") is { Length: > 0 } set
             ? set
             : new[] { "google-chrome", "google-chrome-stable", "chromium", "chromium-browser" }
                 .SelectMany(name => (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator).Select(directory => Path.Combine(directory, name)))
@@ -65,9 +65,7 @@ public sealed class BookPdfTests : IDisposable
         WriteBook("item/package.opf", "<package/>");
         var options = new BookPdfOptions
         {
-            Browser = browser,
-            BrowserArguments = ["--no-sandbox"],
-            ViewerDirectory = Viewer(),
+            Tools = new BookPdfTools { Browser = browser, BrowserArguments = ["--no-sandbox"], ViewerDirectory = Viewer() },
             Size = "128mm,182mm",
             CropMarks = true,
             Bleed = "3mm",
@@ -99,7 +97,7 @@ public sealed class BookPdfTests : IDisposable
         }
 
         WriteBook("never.opf", "<package/>");
-        var options = new BookPdfOptions { Browser = browser, BrowserArguments = ["--no-sandbox"], ViewerDirectory = Viewer(), Timeout = TimeSpan.FromSeconds(4) };
+        var options = new BookPdfOptions { Tools = new BookPdfTools { Browser = browser, BrowserArguments = ["--no-sandbox"], ViewerDirectory = Viewer() }, Timeout = TimeSpan.FromSeconds(4) };
 
         var late = await Assert.ThrowsAsync<InvalidOperationException>(() => BookPdf.WriteAsync(Epub, Pdf, options));
 
@@ -117,7 +115,7 @@ public sealed class BookPdfTests : IDisposable
         }
 
         WriteBook("item/package.opf", "not a package document");
-        var options = new BookPdfOptions { Browser = browser, BrowserArguments = ["--no-sandbox"], ViewerDirectory = Viewer() };
+        var options = new BookPdfOptions { Tools = new BookPdfTools { Browser = browser, BrowserArguments = ["--no-sandbox"], ViewerDirectory = Viewer() } };
 
         var empty = await Assert.ThrowsAsync<InvalidOperationException>(() => BookPdf.WriteAsync(Epub, Pdf, options));
 
@@ -139,7 +137,7 @@ public sealed class BookPdfTests : IDisposable
         File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
 
         var ended = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => BookPdf.WriteAsync(Epub, Pdf, new BookPdfOptions { Browser = script, ViewerDirectory = Viewer() }));
+            () => BookPdf.WriteAsync(Epub, Pdf, new BookPdfOptions { Tools = new BookPdfTools { Browser = script, ViewerDirectory = Viewer() } }));
 
         Assert.Contains("ended (code 3) before it could be told what to do.", ended.Message, StringComparison.Ordinal);
         Assert.Contains("cannot open display", ended.Message, StringComparison.Ordinal);
@@ -160,11 +158,11 @@ public sealed class BookPdfTests : IDisposable
         Assert.StartsWith("'A5} body{display:none' is not a value for Size", size.Message, StringComparison.Ordinal);
 
         var browser = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => BookPdf.WriteAsync(Epub, Pdf, new BookPdfOptions { Browser = "swibo-no-such-browser" }));
+            () => BookPdf.WriteAsync(Epub, Pdf, new BookPdfOptions { Tools = new BookPdfTools { Browser = "swibo-no-such-browser" } }));
         Assert.Equal("The browser 'swibo-no-such-browser' that should make the PDF was not found.", browser.Message);
 
         var viewer = await Assert.ThrowsAsync<DirectoryNotFoundException>(
-            () => BookPdf.WriteAsync(Epub, Pdf, new BookPdfOptions { Browser = Epub, ViewerDirectory = _directory }));
+            () => BookPdf.WriteAsync(Epub, Pdf, new BookPdfOptions { Tools = new BookPdfTools { Browser = Epub, ViewerDirectory = _directory } }));
         Assert.Equal($"'{_directory}' does not hold the Vivliostyle viewer: it has no index.html.", viewer.Message);
     }
 
@@ -199,6 +197,34 @@ public sealed class BookPdfTests : IDisposable
         {
             using var writer = new StreamWriter(archive.CreateEntry(name).Open());
             writer.Write(text);
+        }
+    }
+
+    [Fact]
+    public async Task ReadsNothingFromTheEnvironmentToChooseItsPrograms()
+    {
+        WriteBook("item/package.opf", "<package/>");
+        File.WriteAllText(Path.Combine(_directory, "in.pdf"), "pdf");
+        string[] names = ["SWIBO_BROWSER", "SWIBO_GHOSTSCRIPT"];
+        foreach (var name in names)
+        {
+            Environment.SetEnvironmentVariable(name, Path.Combine(_directory, "named-in-the-environment"));
+        }
+
+        try
+        {
+            var browser = await Record.ExceptionAsync(() => BookPdf.WriteAsync(Epub, Pdf, new BookPdfOptions { Tools = new BookPdfTools { ViewerDirectory = Viewer(), BrowserArguments = ["--no-sandbox"] }, Timeout = TimeSpan.FromSeconds(20) }));
+            var press = await Record.ExceptionAsync(() => BookPdfPress.WriteAsync(Path.Combine(_directory, "in.pdf"), Path.Combine(_directory, "press.pdf"), new BookPdfPressOptions { Timeout = TimeSpan.FromSeconds(20) }));
+
+            Assert.DoesNotContain("named-in-the-environment", browser?.Message ?? "", StringComparison.Ordinal);
+            Assert.DoesNotContain("named-in-the-environment", press?.Message ?? "", StringComparison.Ordinal);
+        }
+        finally
+        {
+            foreach (var name in names)
+            {
+                Environment.SetEnvironmentVariable(name, null);
+            }
         }
     }
 }

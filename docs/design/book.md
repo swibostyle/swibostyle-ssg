@@ -245,11 +245,25 @@ PDF のための別の書き方は無い。
 
 ### 設定
 
-- **ブラウザー**: DevTools のプロトコルを話すもの（Chrome・Chromium・Edge）。`BookPdfOptions.Browser`、無ければ環境変数
-  `SWIBO_BROWSER`、それも無ければ、よくある名前を探索パスから、よくある置き場所（Windows・macOS）から探す。
-  起動時の引数は `BrowserArguments`、無ければ環境変数 `SWIBO_BROWSER_ARGUMENTS`（空白区切り）。
-  サンドボックスを作れない環境（コンテナーや CI）では `--no-sandbox` を渡す。
-  どこにあるかは機械ごとに違うので、本のリポジトリには書かず、環境変数に置ける。
+- **ブラウザー**: DevTools のプロトコルを話すもの（Chrome・Chromium・Edge）。`BookPdfTools.Browser`、無ければ、
+  よくある名前を探索パスから、よくある置き場所（Windows・macOS）から探す。
+  起動時の引数は `BrowserArguments`。サンドボックスを作れない環境（コンテナーや CI）では `--no-sandbox` を渡す。
+- **機械ごとの設定は、本のプログラムが読んで、束で渡す**: ブラウザーや Ghostscript がどこにあるかは機械ごとに違う。
+  ライブラリは、環境変数も設定ファイルも自分では読まない。機械ごとの項目は `BookPdfTools` ひとつにまとめてある
+  （`Browser`・`BrowserArguments`・`ViewerDirectory`・`ViewerCache`・`Ghostscript`）。本の `Program.cs` が設定から
+  この型に束ねて読み、`BookPdfOptions.Tools` と `BookPdfPressOptions.Tools` に同じ値を渡す。
+
+  ```csharp
+  var tools = configuration.GetSection("Pdf").Get<BookPdfTools>() ?? new BookPdfTools();
+  await BookPdf.WriteAsync(epubFile, pdfFile, new BookPdfOptions { Tools = tools, CropMarks = true });
+  await BookPdfPress.WriteAsync(pdfFile, pressFile, new BookPdfPressOptions { Tools = tools });
+  ```
+
+  見本の本は `Microsoft.Extensions.Configuration` で `appsettings.json`、`appsettings.Local.json`（コミットしない）、
+  環境変数（`Pdf__Browser` など）の順に読む。本が決める値（判型・トンボ・色）は、この型に入れない。
+  ライブラリは設定を読む部品に依存しない。束ねられるように、型を素直な形（公開のプロパティだけ）にしてあるだけ。
+  - 0.14 までは、ライブラリが `SWIBO_BROWSER` などの環境変数を読んでいた。パッケージが、呼び出しに現れない所から
+    振る舞いを変えるのは分かりにくいので、やめた。どこから読むか、何という名前にするかは、本が決める。
 - **判型・トンボ・塗り足し**: `Size`・`CropMarks`・`Bleed` は、`@page` の規則にして、ビューアーにスタイルとして渡す。
   値は CSS の書き方で、`;` や波括弧を含むものは断る（規則の外に書き足せない）。
 - **時間切れ**: 全体で既定 10 分。
@@ -262,9 +276,9 @@ PDF のための別の書き方は無い。
   取るのはファイルひとつで、依存をたどらず、スクリプトも動かさない。
 - 取ったものの SHA-512 が、ライブラリに書いてある値と同じときだけ展開する。違えば、何も展開せずに止まる。
   版を上げるのは、ライブラリの版を上げるとき。
-- 置き場所は、利用者のローカルのアプリケーションデータ。環境変数 `SWIBO_VIEWER_CACHE` で変えられる。
+- 置き場所は、利用者のローカルのアプリケーションデータ。`BookPdfTools.ViewerCache` で変えられる。
 - ネットワークの無い環境では、別の手段で取ったパッケージを `BookPdfViewer.InstallAsync` で展開するか（同じ検査を通る）、
-  `BookPdfOptions.ViewerDirectory` でビューアーのフォルダーを指す。
+  `BookPdfTools.ViewerDirectory` でビューアーのフォルダーを指す。
 - **ライセンス**: 配っているのは公開元で、このライブラリのパッケージには一行も含まれない。ブラウザーの中で動き、
   このライブラリとは HTTP とブラウザーを介してしか関わらない。ビューアーのファイルを同梱する形は、
   そのパッケージに AGPL の条件が及ぶので、採らなかった。
@@ -349,10 +363,10 @@ await BookPdfPress.WriteAsync(pdfFile, "dist/book-press.pdf");
   `IccProfile` にプロファイルのファイルを渡すと、それで変換し、出力インテントに埋め込む。渡さなければ、
   Ghostscript の持つ CMYK のプロファイルで変換し、出力インテントは名前だけを持つ。
   プロファイルは配布の条件がそれぞれ違うので、このライブラリには入れていない。
-- **動かし方**: 外のプログラムとして呼ぶだけ。`Command`、無ければ環境変数 `SWIBO_GHOSTSCRIPT`（空白区切り）、
-  それも無ければ `gs`（Windows では `gswin64c`）。Ghostscript が WSL の中にあるなら `wsl gs` と書く。
+- **動かし方**: 外のプログラムとして呼ぶだけ。`BookPdfTools.Ghostscript`（プログラムと、その前置きの引数）、
+  無ければ `gs`（Windows では `gswin64c`）。Ghostscript が WSL の中にあるなら `["wsl", "gs"]` を渡す。
   そのときは、渡すパスを Linux 側から見た形（`C:\a\b` を `/mnt/c/a/b`）に書き換える。
-  どこにあるかは機械ごとに違うので、本のリポジトリには書かず、環境変数に置ける。
+  これも機械ごとの設定なので、本のプログラムが読んで渡す（上の「設定」）。
 - PDF/X の宣言は、pdfmark で書いた小さなファイルにして、PDF の前に渡す（題名の予備、PDF/X-1a であること、出力インテント）。
   ファイルは一時フォルダーに作り、終わったら消す。Ghostscript は `-dSAFER` で動かし、読むのを許すのはプロファイルだけ。
 - うまくいかなかったときは、止めて、Ghostscript が出した文を例外に載せる。プログラムが無い、時間切れ（既定 10 分）、
