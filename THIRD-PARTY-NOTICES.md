@@ -25,6 +25,7 @@ The ranges in `src/SwiboStyle.Ssg.TextImages/EmojiData.cs` are made from `emoji-
 
 | Component | Version | License | Used for |
 | --- | --- | --- | --- |
+| [Microsoft.Extensions.Configuration](https://github.com/dotnet/runtime) (`Microsoft.Extensions.Configuration.Json`, `Microsoft.Extensions.Configuration.EnvironmentVariables`) | 10.0.16 | MIT | Reading the settings of a machine in the sample book; no shipped package references them |
 | [Microsoft.NET.Test.Sdk](https://github.com/microsoft/vstest) | 18.13.0 | MIT | Running tests |
 | [xunit](https://github.com/xunit/xunit) | 2.9.3 | Apache-2.0 | Writing tests |
 | [xunit.runner.visualstudio](https://github.com/xunit/visualstudio.xunit) | 4.0.2 | Apache-2.0 | Running tests |
