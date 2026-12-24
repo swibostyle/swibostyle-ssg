@@ -68,7 +68,7 @@ return await SitePreview.RunAsync(args, async () =>
     Console.WriteLine($"Wrote {files.Count} files to {epubFile}.");
     if (makePdf)
     {
-        var pdfFile = Path.ChangeExtension(epubFile, ".pdf");
+        var pdfFile = Path.ChangeExtension(epubFile, ".pdf") is var changed && changed != epubFile ? changed : epubFile + ".pdf";
         await BookPdf.WriteAsync(epubFile, pdfFile, new BookPdfOptions { Browser = Environment.GetEnvironmentVariable("VIVLIOSTYLE_BROWSER") });
         Console.WriteLine($"Wrote {pdfFile}.");
     }

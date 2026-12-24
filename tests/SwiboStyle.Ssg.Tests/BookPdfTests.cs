@@ -95,6 +95,9 @@ public sealed class BookPdfTests : IDisposable
             () => BookPdf.WriteAsync(Epub, Pdf, new BookPdfOptions { Command = ["swibo-no-such-program"] }));
         var noBook = await Assert.ThrowsAsync<FileNotFoundException>(() => BookPdf.WriteAsync(Path.Combine(_directory, "none.epub"), Pdf));
 
+        var same = await Assert.ThrowsAsync<ArgumentException>(() => BookPdf.WriteAsync(Epub, Path.Combine(_directory, ".", "book.epub")));
+        Assert.StartsWith("The PDF would be written over the book it is made of", same.Message, StringComparison.Ordinal);
+        Assert.Equal("book", File.ReadAllText(Epub));
         Assert.StartsWith("Could not start 'swibo-no-such-program' to make the PDF:", missing.Message, StringComparison.Ordinal);
         Assert.Contains("needs Node.js", missing.Message, StringComparison.Ordinal);
         Assert.Contains("Write it before making a PDF of it.", noBook.Message, StringComparison.Ordinal);

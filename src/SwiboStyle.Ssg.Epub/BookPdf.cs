@@ -38,6 +38,11 @@ public static class BookPdf
         }
 
         var output = Path.GetFullPath(pdfFile);
+        if (string.Equals(output, Path.GetFullPath(epubFile), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+        {
+            throw new ArgumentException($"The PDF would be written over the book it is made of ('{pdfFile}'). Give it another name.", nameof(pdfFile));
+        }
+
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
         File.Delete(output);
 
