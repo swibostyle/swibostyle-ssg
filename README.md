@@ -111,7 +111,7 @@ The reasons are in [docs/design/hosting.md](docs/design/hosting.md) (in Japanese
 
 ## Package
 
-Four NuGet packages are published on GitHub Packages, at `https://nuget.pkg.github.com/swibostyle/index.json`: `SwiboStyle.Ssg`, the rendering core, `SwiboStyle.Ssg.Cloudflare`, `SwiboStyle.Ssg.Epub`, and `SwiboStyle.Ssg.TextImages`. They share one version. GitHub Packages asks for a token even to read a public package.
+Four NuGet packages are published on GitHub Packages, at `https://nuget.pkg.github.com/swibostyle/index.json`: `SwiboStyle.Ssg`, the rendering core, `SwiboStyle.Ssg.Cloudflare`, `SwiboStyle.Ssg.Epub`, and `SwiboStyle.Ssg.TextImages`. They share one version. GitHub Packages asks for a token even to read a public package. Without a token, the same files are attached to each [release](https://github.com/swibostyle/swibostyle-ssg/releases) from 0.13.1 on: download them into a folder and name that folder as a package source.
 
 A version is published by pushing a tag named `v` followed by the `Version` in `src/Directory.Build.props`, such as `v0.10.0`. Versions below 1.0 may break compatibility at any time.
 
