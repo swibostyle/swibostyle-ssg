@@ -63,7 +63,7 @@ public static class BookPdf
         var reported = new Reported();
         try
         {
-            var viewer = options.ViewerDirectory ?? await BookPdfViewer.EnsureAsync(limit.Token);
+            var viewer = options.ViewerDirectory ?? await BookPdfViewer.EnsureAsync(options.ViewerCache, limit.Token);
             var book = Path.Combine(work, "book");
             ZipFile.ExtractToDirectory(epubFile, book);
             var package = PackageDocument(book, epubFile);
@@ -331,7 +331,6 @@ public static class BookPdf
 
     private static string FindBrowser(string? named)
     {
-        named ??= Environment.GetEnvironmentVariable("SWIBO_BROWSER") is { Length: > 0 } set ? set : null;
         var extensions = OperatingSystem.IsWindows() ? new[] { "", ".exe" } : [""];
         var directories = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
         string? OnPath(string name) =>
@@ -365,7 +364,7 @@ public static class BookPdf
             ?? places.FirstOrDefault(File.Exists)
             ?? throw new InvalidOperationException(
                 "No browser was found to make the PDF. Install Chrome, Chromium or Edge, "
-                + "or name one in BookPdfOptions.Browser or in the environment variable SWIBO_BROWSER.");
+                + "or name one in BookPdfOptions.Browser.");
     }
 
     private static Process StartBrowser(string browser, string profile, BookPdfOptions options, Reported reported, out TaskCompletionSource<string> endpoint)
@@ -378,13 +377,10 @@ public static class BookPdf
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-        IEnumerable<string> more = options.BrowserArguments.Count > 0
-            ? options.BrowserArguments
-            : (Environment.GetEnvironmentVariable("SWIBO_BROWSER_ARGUMENTS") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
         foreach (var argument in (string[])
                  [
                      "--headless=new", "--remote-debugging-port=0", $"--user-data-dir={profile}", "--no-first-run",
-                     "--no-default-browser-check", "--disable-extensions", "--disable-background-networking", .. more, "about:blank",
+                     "--no-default-browser-check", "--disable-extensions", "--disable-background-networking", .. options.BrowserArguments, "about:blank",
                  ])
         {
             start.ArgumentList.Add(argument);

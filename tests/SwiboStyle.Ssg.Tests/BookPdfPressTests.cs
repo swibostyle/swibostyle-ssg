@@ -141,7 +141,7 @@ public sealed class BookPdfPressTests : IDisposable
 
         var missing = await Assert.ThrowsAsync<InvalidOperationException>(() => BookPdfPress.WriteAsync(Pdf, Press, new BookPdfPressOptions { Command = ["swibo-no-such-program"] }));
         Assert.StartsWith("Could not start 'swibo-no-such-program' to convert the PDF:", missing.Message, StringComparison.Ordinal);
-        Assert.Contains("SWIBO_GHOSTSCRIPT", missing.Message, StringComparison.Ordinal);
+        Assert.Contains("BookPdfPressOptions.Command", missing.Message, StringComparison.Ordinal);
         if (OperatingSystem.IsWindows())
         {
             return;

@@ -21,13 +21,20 @@ public static class BookPdfViewer
 
     /// <summary>
     /// The directory of the viewer on this machine, fetched first when it is not there yet. It is kept under the
-    /// local application data of the user, or under <c>SWIBO_VIEWER_CACHE</c> when that is set.
+    /// local application data of the user.
     /// </summary>
     /// <exception cref="InvalidOperationException">The package could not be fetched, or is not the expected one.</exception>
-    public static async Task<string> EnsureAsync(CancellationToken cancellationToken = default)
+    public static Task<string> EnsureAsync(CancellationToken cancellationToken = default) => EnsureAsync(null, cancellationToken);
+
+    /// <summary>
+    /// The directory of the viewer on this machine, fetched first when it is not there yet. It is kept under
+    /// <paramref name="cacheDirectory"/>, or under the local application data of the user when that is null.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The package could not be fetched, or is not the expected one.</exception>
+    public static async Task<string> EnsureAsync(string? cacheDirectory, CancellationToken cancellationToken = default)
     {
-        var cache = Environment.GetEnvironmentVariable("SWIBO_VIEWER_CACHE") is { Length: > 0 } set
-            ? set
+        var cache = cacheDirectory is { Length: > 0 }
+            ? cacheDirectory
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "SwiboStyle.Ssg");
         var directory = Path.Combine(cache, "vivliostyle-viewer", Version);
         if (File.Exists(Path.Combine(directory, "index.html")))

@@ -48,7 +48,7 @@ public sealed class BookPdfTests : IDisposable
     private string Pdf => Path.Combine(_directory, "out", "book.pdf");
 
     private static string? Browser =>
-        Environment.GetEnvironmentVariable("SWIBO_BROWSER") is { Length: > 0 } set
+        Environment.GetEnvironmentVariable("SWIBO_TEST_BROWSER") is { Length: > 0 } set
             ? set
             : new[] { "google-chrome", "google-chrome-stable", "chromium", "chromium-browser" }
                 .SelectMany(name => (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator).Select(directory => Path.Combine(directory, name)))
@@ -199,6 +199,34 @@ public sealed class BookPdfTests : IDisposable
         {
             using var writer = new StreamWriter(archive.CreateEntry(name).Open());
             writer.Write(text);
+        }
+    }
+
+    [Fact]
+    public async Task ReadsNothingFromTheEnvironmentToChooseItsPrograms()
+    {
+        WriteBook("item/package.opf", "<package/>");
+        File.WriteAllText(Path.Combine(_directory, "in.pdf"), "pdf");
+        string[] names = ["SWIBO_BROWSER", "SWIBO_GHOSTSCRIPT"];
+        foreach (var name in names)
+        {
+            Environment.SetEnvironmentVariable(name, Path.Combine(_directory, "named-in-the-environment"));
+        }
+
+        try
+        {
+            var browser = await Record.ExceptionAsync(() => BookPdf.WriteAsync(Epub, Pdf, new BookPdfOptions { ViewerDirectory = Viewer(), Timeout = TimeSpan.FromSeconds(20), BrowserArguments = ["--no-sandbox"] }));
+            var press = await Record.ExceptionAsync(() => BookPdfPress.WriteAsync(Path.Combine(_directory, "in.pdf"), Path.Combine(_directory, "press.pdf"), new BookPdfPressOptions { Timeout = TimeSpan.FromSeconds(20) }));
+
+            Assert.DoesNotContain("named-in-the-environment", browser?.Message ?? "", StringComparison.Ordinal);
+            Assert.DoesNotContain("named-in-the-environment", press?.Message ?? "", StringComparison.Ordinal);
+        }
+        finally
+        {
+            foreach (var name in names)
+            {
+                Environment.SetEnvironmentVariable(name, null);
+            }
         }
     }
 }

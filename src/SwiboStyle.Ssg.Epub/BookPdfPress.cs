@@ -52,7 +52,6 @@ public static class BookPdfPress
         }
 
         var command = options.Command is { Count: > 0 } given ? given
-            : Environment.GetEnvironmentVariable("SWIBO_GHOSTSCRIPT") is { Length: > 0 } set ? set.Split(' ', StringSplitOptions.RemoveEmptyEntries)
             : [OperatingSystem.IsWindows() ? "gswin64c" : "gs"];
         var linuxPaths = Path.GetFileNameWithoutExtension(command[0]).Equals("wsl", StringComparison.OrdinalIgnoreCase);
         string Seen(string path) => linuxPaths ? LinuxPath(path) : path;
@@ -163,7 +162,7 @@ public static class BookPdfPress
             {
                 throw new InvalidOperationException(
                     $"Could not start '{command[0]}' to convert the PDF: {missing.Message} "
-                    + "Install Ghostscript, or say how to run it in BookPdfPressOptions.Command or in the environment variable SWIBO_GHOSTSCRIPT.",
+                    + "Install Ghostscript, or say how to run it in BookPdfPressOptions.Command.",
                     missing);
             }
 

@@ -17,9 +17,9 @@ public enum BookPdfPressColors
 public sealed record BookPdfPressOptions
 {
     /// <summary>
-    /// The program that runs Ghostscript, and the arguments that come before its own. When omitted, the environment
-    /// variable <c>SWIBO_GHOSTSCRIPT</c> gives it (separated by spaces, such as <c>wsl gs</c>), and without that
-    /// <c>gs</c> is run (<c>gswin64c</c> on Windows). When the program is <c>wsl</c>, the paths handed to it are
+    /// The program that runs Ghostscript, and the arguments that come before its own. When omitted,
+    /// <c>gs</c> is run (<c>gswin64c</c> on Windows). For a Ghostscript inside WSL it is <c>wsl</c> and
+    /// <c>gs</c>. When the program is <c>wsl</c>, the paths handed to it are
     /// written the way the Linux side sees them.
     /// </summary>
     public IReadOnlyList<string>? Command { get; init; }

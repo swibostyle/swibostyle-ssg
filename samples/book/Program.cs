@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using SwiboStyle.Ssg;
 using SwiboStyle.Ssg.Epub;
 using SwiboStyle.Ssg.Lint;
@@ -13,8 +14,19 @@ if (args is ["lint"])
     return linter.CheckMarkdown("Pages", Book.Markdown).Write() ? 1 : 0;
 }
 
-// dotnet run -c Print -- pdf also makes a PDF of the book that was written (it needs Chrome, Chromium or Edge; SWIBO_BROWSER names it).
-// dotnet run -c Print -- pdf press also converts that PDF for a press with Ghostscript (SWIBO_GHOSTSCRIPT says how to run it).
+// dotnet run -c Print -- pdf also makes a PDF of the book that was written (it needs Chrome, Chromium or Edge).
+// dotnet run -c Print -- pdf press also converts that PDF for a press with Ghostscript.
+// Where those programs are differs from machine to machine. The library reads no settings of its own: this
+// program reads them (appsettings.json, then appsettings.Local.json, which is not committed, then environment
+// variables such as Pdf__Browser) and hands them over.
+var settings = new ConfigurationBuilder()
+    .SetBasePath(Directory.GetCurrentDirectory())
+    .AddJsonFile("appsettings.json", optional: true)
+    .AddJsonFile("appsettings.Local.json", optional: true)
+    .AddEnvironmentVariables()
+    .Build()
+    .GetSection("Pdf");
+string[] Listed(string key) => [.. settings.GetSection(key).GetChildren().Select(item => item.Value).OfType<string>()];
 var makePdf = args is ["pdf", ..];
 if (makePdf)
 {
@@ -78,6 +90,9 @@ return await SitePreview.RunAsync(args, async () =>
         var pdfFile = Path.ChangeExtension(epubFile, ".pdf") is var changed && changed != epubFile ? changed : epubFile + ".pdf";
         await BookPdf.WriteAsync(epubFile, pdfFile, new BookPdfOptions
         {
+            Browser = settings["Browser"],
+            BrowserArguments = Listed("BrowserArguments"),
+            ViewerCache = settings["ViewerCache"],
             CropMarks = true,
             Bleed = "3mm",
             // What the RGB colours of the page are in print: black text is black ink only, and the marks,
@@ -92,7 +107,7 @@ return await SitePreview.RunAsync(args, async () =>
         if (forPress)
         {
             var pressFile = Path.ChangeExtension(pdfFile, ".press.pdf");
-            await BookPdfPress.WriteAsync(pdfFile, pressFile);
+            await BookPdfPress.WriteAsync(pdfFile, pressFile, new BookPdfPressOptions { Command = Listed("Ghostscript") });
             BookPdfChecker.Check(pressFile, rgb: true).Write();
             Console.WriteLine($"Wrote {pressFile}.");
         }

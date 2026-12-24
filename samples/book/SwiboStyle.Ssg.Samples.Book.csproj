@@ -6,6 +6,11 @@
     <Configurations>Debug;Release;Print</Configurations>
     <DefaultItemExcludes>$(DefaultItemExcludes);dist/**</DefaultItemExcludes>
   </PropertyGroup>
+  <!-- Only to read the settings of this machine (appsettings.json); the library itself reads no settings. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/SwiboStyle.Ssg/SwiboStyle.Ssg.csproj" />
     <ProjectReference Include="../../src/SwiboStyle.Ssg.Epub/SwiboStyle.Ssg.Epub.csproj" />
