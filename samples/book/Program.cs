@@ -13,7 +13,7 @@ if (args is ["lint"])
     return linter.CheckMarkdown("Pages", Book.Markdown).Write() ? 1 : 0;
 }
 
-// dotnet run -c Print -- pdf also makes a PDF of the book that was written (it needs Node.js for the Vivliostyle CLI).
+// dotnet run -c Print -- pdf also makes a PDF of the book that was written (it needs Chrome, Chromium or Edge; SWIBO_BROWSER names it).
 var makePdf = args is ["pdf", ..];
 if (makePdf)
 {
@@ -69,7 +69,7 @@ return await SitePreview.RunAsync(args, async () =>
     if (makePdf)
     {
         var pdfFile = Path.ChangeExtension(epubFile, ".pdf") is var changed && changed != epubFile ? changed : epubFile + ".pdf";
-        await BookPdf.WriteAsync(epubFile, pdfFile, new BookPdfOptions { Browser = Environment.GetEnvironmentVariable("VIVLIOSTYLE_BROWSER") });
+        await BookPdf.WriteAsync(epubFile, pdfFile);
         Console.WriteLine($"Wrote {pdfFile}.");
     }
 
