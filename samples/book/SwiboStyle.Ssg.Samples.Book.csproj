@@ -8,6 +8,7 @@
   </PropertyGroup>
   <!-- Only to read the settings of this machine (appsettings.json); the library itself reads no settings. -->
   <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />
     <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" />
   </ItemGroup>

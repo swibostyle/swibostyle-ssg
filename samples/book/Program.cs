@@ -18,15 +18,15 @@ if (args is ["lint"])
 // dotnet run -c Print -- pdf press also converts that PDF for a press with Ghostscript.
 // Where those programs are differs from machine to machine. The library reads no settings of its own: this
 // program reads them (appsettings.json, then appsettings.Local.json, which is not committed, then environment
-// variables such as Pdf__Browser) and hands them over.
+// variables such as Pdf__Browser) into a type of its own, PdfSettings, and hands the values over.
 var settings = new ConfigurationBuilder()
     .SetBasePath(Directory.GetCurrentDirectory())
     .AddJsonFile("appsettings.json", optional: true)
     .AddJsonFile("appsettings.Local.json", optional: true)
     .AddEnvironmentVariables()
     .Build()
-    .GetSection("Pdf");
-string[] Listed(string key) => [.. settings.GetSection(key).GetChildren().Select(item => item.Value).OfType<string>()];
+    .GetSection("Pdf")
+    .Get<PdfSettings>() ?? new PdfSettings();
 var makePdf = args is ["pdf", ..];
 if (makePdf)
 {
@@ -90,9 +90,9 @@ return await SitePreview.RunAsync(args, async () =>
         var pdfFile = Path.ChangeExtension(epubFile, ".pdf") is var changed && changed != epubFile ? changed : epubFile + ".pdf";
         await BookPdf.WriteAsync(epubFile, pdfFile, new BookPdfOptions
         {
-            Browser = settings["Browser"],
-            BrowserArguments = Listed("BrowserArguments"),
-            ViewerCache = settings["ViewerCache"],
+            Browser = settings.Browser,
+            BrowserArguments = settings.BrowserArguments,
+            ViewerCache = settings.ViewerCache,
             CropMarks = true,
             Bleed = "3mm",
             // What the RGB colours of the page are in print: black text is black ink only, and the marks,
@@ -107,7 +107,7 @@ return await SitePreview.RunAsync(args, async () =>
         if (forPress)
         {
             var pressFile = Path.ChangeExtension(pdfFile, ".press.pdf");
-            await BookPdfPress.WriteAsync(pdfFile, pressFile, new BookPdfPressOptions { Command = Listed("Ghostscript") });
+            await BookPdfPress.WriteAsync(pdfFile, pressFile, new BookPdfPressOptions { Command = settings.Ghostscript });
             BookPdfChecker.Check(pressFile, rgb: true).Write();
             Console.WriteLine($"Wrote {pressFile}.");
         }

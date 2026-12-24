@@ -251,7 +251,9 @@ PDF のための別の書き方は無い。
 - **機械ごとの設定は、本のプログラムが読んで渡す**: ブラウザーや Ghostscript がどこにあるかは機械ごとに違う。
   ライブラリは、環境変数も設定ファイルも自分では読まない。読むのは本の `Program.cs` で、
   読んだ値を `BookPdfOptions`・`BookPdfPressOptions` に入れて渡す。見本の本は `Microsoft.Extensions.Configuration` で
-  `appsettings.json`、`appsettings.Local.json`（コミットしない）、環境変数（`Pdf__Browser` など）の順に読む。
+  `appsettings.json`、`appsettings.Local.json`（コミットしない）、環境変数（`Pdf__Browser` など）の順に読み、
+  自分の型（`PdfSettings`）に束ねてから渡す。ライブラリのオプションに直に束ねないのは、機械ごとの値
+  （どこにあるか）と、本が決める値（判型・トンボ・色）を混ぜないため。
   - 0.14 までは、ライブラリが `SWIBO_BROWSER` などの環境変数を読んでいた。パッケージが、呼び出しに現れない所から
     振る舞いを変えるのは分かりにくいので、やめた。どこから読むか、何という名前にするかは、本が決める。
 - **判型・トンボ・塗り足し**: `Size`・`CropMarks`・`Bleed` は、`@page` の規則にして、ビューアーにスタイルとして渡す。
