@@ -111,7 +111,7 @@ site.MapCloudflareHeaders([new("/images/*", "Cache-Control", "public, max-age=86
 
 ## パッケージ
 
-NuGet パッケージを 4 つ、GitHub Packages（`https://nuget.pkg.github.com/swibostyle/index.json`）で配っています。描画の中核の `SwiboStyle.Ssg` と、`SwiboStyle.Ssg.Cloudflare`、`SwiboStyle.Ssg.Epub`、`SwiboStyle.Ssg.TextImages` です。版は共通です。GitHub Packages は、公開のパッケージを読むときにもトークンを求めます。 トークンが無いときは、0.13.1 以降の各[リリース](https://github.com/swibostyle/swibostyle-ssg/releases)に同じファイルが付いている。フォルダーに置いて、そのフォルダーをパッケージの取得元に指定する。
+NuGet パッケージを 4 つ、GitHub Packages（`https://nuget.pkg.github.com/swibostyle/index.json`）で配っています。描画の中核の `SwiboStyle.Ssg` と、`SwiboStyle.Ssg.Cloudflare`、`SwiboStyle.Ssg.Epub`、`SwiboStyle.Ssg.TextImages` です。版は共通です。GitHub Packages は、公開のパッケージを読むときにもトークンを求めます。 トークンが無いときは、0.13.1 以降の各[リリース](https://github.com/swibostyle/swibostyle-ssg/releases)に同じファイルが付いています。フォルダーに置いて、そのフォルダーをパッケージの取得元に指定してください。
 
 `v` に `src/Directory.Build.props` の `Version` を続けた名前のタグ（例：`v0.10.0`）を push すると、その版が公開されます。1.0 より前の版は、いつでも互換性を壊すことがあります。
 
