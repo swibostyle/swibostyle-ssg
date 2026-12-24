@@ -69,7 +69,18 @@ return await SitePreview.RunAsync(args, async () =>
     if (makePdf)
     {
         var pdfFile = Path.ChangeExtension(epubFile, ".pdf") is var changed && changed != epubFile ? changed : epubFile + ".pdf";
-        await BookPdf.WriteAsync(epubFile, pdfFile);
+        await BookPdf.WriteAsync(epubFile, pdfFile, new BookPdfOptions
+        {
+            CropMarks = true,
+            Bleed = "3mm",
+            // What the RGB colours of the page are in print: black text is black ink only, and the marks,
+            // which the viewer draws in #010101, print on every plate.
+            Colors = new Dictionary<string, BookPdfColor>
+            {
+                ["#000000"] = BookPdfColor.BlackOnly,
+                ["#010101"] = BookPdfColor.Registration,
+            },
+        });
         BookPdfChecker.Check(pdfFile).Write();
         Console.WriteLine($"Wrote {pdfFile}.");
     }

@@ -7,6 +7,7 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Xml.Linq;
+using SwiboStyle.Ssg.Epub.Pdf;
 
 namespace SwiboStyle.Ssg.Epub;
 
@@ -49,6 +50,7 @@ public static class BookPdf
         }
 
         var style = PageStyle(options);
+        var colors = Table(options.Colors);
         var browser = FindBrowser(options.Browser);
         if (options.ViewerDirectory is { } named && !File.Exists(Path.Combine(named, "index.html")))
         {
@@ -79,8 +81,9 @@ public static class BookPdf
                 using var socket = new ClientWebSocket();
                 await socket.ConnectAsync(new Uri(socketAddress), limit.Token);
                 var devTools = new DevTools(socket, reported);
-                await PrintAsync(devTools, address, output, limit.Token);
+                var sheets = await PrintAsync(devTools, address, output, limit.Token);
                 await devTools.SendAsync("Browser.close", null, null, limit.Token);
+                Finish(output, sheets, colors);
             }
             finally
             {
@@ -119,7 +122,87 @@ public static class BookPdf
         }
     }
 
-    private static async Task PrintAsync(DevTools devTools, string address, string output, CancellationToken stopping)
+    /// <summary>
+    /// Replaces RGB colours of a PDF with print colours, in place. This is what <see cref="BookPdfOptions.Colors"/>
+    /// does for a PDF that <see cref="WriteAsync"/> makes; it is here for a PDF that was made earlier.
+    /// </summary>
+    /// <param name="pdfFile">The PDF. It is rewritten only when a colour of the table is found in it.</param>
+    /// <param name="colors">RGB colours (<c>#rrggbb</c>) and what each is replaced with.</param>
+    /// <returns>How many colour settings were replaced.</returns>
+    /// <exception cref="InvalidOperationException">The file cannot be read as a PDF.</exception>
+    public static int ReplaceColors(string pdfFile, IReadOnlyDictionary<string, BookPdfColor> colors)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(pdfFile);
+        ArgumentNullException.ThrowIfNull(colors);
+        return Finish(pdfFile, [], Table(colors));
+    }
+
+    private static Dictionary<string, BookPdfColor> Table(IReadOnlyDictionary<string, BookPdfColor> colors) =>
+        colors.ToDictionary(pair => BookPdfColor.Key(pair.Key), pair => pair.Value ?? throw new ArgumentException($"The colour '{pair.Key}' has no replacement.", nameof(colors)));
+
+    /// <summary>
+    /// What is added to the PDF the browser wrote: the trim box and the bleed box of each page, where the viewer
+    /// laid a sheet out larger than the page, and the print colours.
+    /// </summary>
+    private static int Finish(string pdfFile, IReadOnlyList<Sheet?> sheets, Dictionary<string, BookPdfColor> colors)
+    {
+        if (colors.Count == 0 && !sheets.Any(sheet => sheet is not null))
+        {
+            return 0;
+        }
+
+        try
+        {
+            var document = PdfDocument.Open(pdfFile);
+            var update = new PdfUpdate(document);
+            var index = 0;
+            foreach (var (page, reference, inherited) in document.Pages())
+            {
+                if (index < sheets.Count && sheets[index] is { } sheet
+                    && document.Resolve(page["MediaBox"] ?? inherited["MediaBox"]) is List<object?> { Count: 4 } media)
+                {
+                    var box = media.Select(value => Convert.ToDouble(document.Resolve(value), System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                    var edited = update.Edit(reference.Number, page);
+                    edited["BleedBox"] = Box(box, sheet, sheet.Bleed);
+                    edited["TrimBox"] = Box(box, sheet, sheet.Trim);
+                }
+
+                index++;
+            }
+
+            var replaced = colors.Count > 0 ? PdfInks.Run(document, update, colors).Replaced : 0;
+            if (update.HasChanges)
+            {
+                var temporary = pdfFile + ".tmp-" + Guid.NewGuid().ToString("N");
+                update.Save(temporary);
+                File.Move(temporary, pdfFile, overwrite: true);
+            }
+
+            return replaced;
+        }
+        catch (PdfFormatException unreadable)
+        {
+            throw new InvalidOperationException($"'{pdfFile}' cannot be read as a PDF: {unreadable.Message}", unreadable);
+        }
+
+        static List<object?> Box(double[] media, Sheet sheet, Insets insets)
+        {
+            const double Points = 0.75;
+            var left = Math.Clamp(media[0] + (insets.Left * Points), media[0], media[2]);
+            var right = Math.Clamp(media[0] + ((sheet.Width - insets.Right) * Points), left, media[2]);
+            var top = Math.Clamp(media[3] - (insets.Top * Points), media[1], media[3]);
+            var bottom = Math.Clamp(media[3] - ((sheet.Height - insets.Bottom) * Points), media[1], top);
+            return [Math.Round(left, 3), Math.Round(bottom, 3), Math.Round(right, 3), Math.Round(top, 3)];
+        }
+    }
+
+    /// <summary>Distances from the edges of a sheet, in CSS pixels.</summary>
+    private readonly record struct Insets(double Top, double Right, double Bottom, double Left);
+
+    /// <summary>A sheet the viewer laid out larger than the page: its size, and where the bleed and the page end.</summary>
+    private sealed record Sheet(double Width, double Height, Insets Bleed, Insets Trim);
+
+    private static async Task<IReadOnlyList<Sheet?>> PrintAsync(DevTools devTools, string address, string output, CancellationToken stopping)
     {
         var target = await devTools.SendAsync("Target.createTarget", new JsonObject { ["url"] = "about:blank" }, null, stopping);
         var attached = await devTools.SendAsync(
@@ -156,6 +239,24 @@ public static class BookPdf
             await Task.Delay(100, stopping);
         }
 
+        const string Sheets = """
+            JSON.stringify([...document.querySelectorAll('[data-vivliostyle-page-container]')].map(sheet => {
+              const box = sheet.querySelector('[data-vivliostyle-bleed-box]');
+              if (!box) return null;
+              const px = value => parseFloat(value) || 0;
+              const s = box.style;
+              return [px(sheet.style.width), px(sheet.style.height),
+                px(s.top), px(s.right), px(s.bottom), px(s.left),
+                px(s.paddingTop), px(s.paddingRight), px(s.paddingBottom), px(s.paddingLeft)];
+            }))
+            """;
+        var measured = await devTools.SendAsync("Runtime.evaluate", new JsonObject { ["expression"] = Sheets, ["returnByValue"] = true }, session, stopping);
+        var sheets = (JsonNode.Parse(measured["result"]?["value"]?.GetValue<string>() ?? "[]") as JsonArray ?? [])
+            .Select(one => one is JsonArray { Count: 10 } values && values.Select(value => value!.GetValue<double>()).ToArray() is var v && v[2..].Any(inset => inset > 0)
+                ? new Sheet(v[0], v[1], new(v[2], v[3], v[4], v[5]), new(v[2] + v[6], v[3] + v[7], v[4] + v[8], v[5] + v[9]))
+                : null)
+            .ToList();
+
         await devTools.SendAsync("Emulation.setEmulatedMedia", new JsonObject { ["media"] = "print" }, session, stopping);
         var printed = await devTools.SendAsync(
             "Page.printToPDF",
@@ -186,6 +287,7 @@ public static class BookPdf
         }
 
         await devTools.SendAsync("IO.close", new JsonObject { ["handle"] = handle }, session, stopping);
+        return sheets;
     }
 
     /// <summary>The page rules the options ask for, as the style parameter of the viewer; empty when there are none.</summary>

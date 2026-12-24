@@ -23,18 +23,40 @@ public static class BookPdfChecker
     /// <summary>A font is not embedded in the file.</summary>
     public const string FontNotEmbedded = "SSG303";
 
+    /// <summary>A fill or a stroke is set to an RGB colour. Reported only when asked for.</summary>
+    public const string RgbColor = "SSG304";
+
+    /// <summary>An image is in RGB. Reported only when asked for.</summary>
+    public const string RgbImage = "SSG305";
+
     /// <summary>Checks a PDF file.</summary>
     /// <param name="pdfFile">The file.</param>
-    /// <returns>What was found, one entry for each font, with the pages that use it.</returns>
-    public static IReadOnlyList<SiteDiagnostic> Check(string pdfFile)
+    /// <param name="rgb">
+    /// Whether to report what is still RGB: each colour that fills and strokes are set to, and images.
+    /// For a file that goes to a press as CMYK; the colours are the ones to list in <see cref="BookPdfOptions.Colors"/>.
+    /// </param>
+    /// <returns>What was found, one entry for each font and each colour, with the pages that use it.</returns>
+    public static IReadOnlyList<SiteDiagnostic> Check(string pdfFile, bool rgb = false)
     {
         ArgumentException.ThrowIfNullOrEmpty(pdfFile);
         try
         {
             var document = PdfDocument.Open(pdfFile);
-            return [.. Fonts(document).Select(font => font.Type3
+            var images = new SortedSet<int>();
+            var found = Fonts(document, rgb ? images : null).Select(font => font.Type3
                 ? Found(Type3Font, $"The font '{font.Name}' is a Type 3 font ({Pages(font.Pages)}). Some printers refuse such a file. Use a font the browser can embed as outlines, or turn the glyphs into outlines before sending it.")
-                : Found(FontNotEmbedded, $"The font '{font.Name}' is not embedded ({Pages(font.Pages)}). Where the file is printed, another font may take its place."))];
+                : Found(FontNotEmbedded, $"The font '{font.Name}' is not embedded ({Pages(font.Pages)}). Where the file is printed, another font may take its place.")).ToList();
+            if (rgb)
+            {
+                found.AddRange(PdfInks.Run(document).Remaining.Select(color =>
+                    Found(RgbColor, $"The RGB colour {color.Color} is used for fills or strokes ({Pages(color.Pages)}). Say what it is in print with BookPdfOptions.Colors.")));
+                if (images.Count > 0)
+                {
+                    found.Add(Found(RgbImage, $"An image is in RGB ({Pages(images)}). Colours of images are not replaced; convert the image before it goes into the book, or the whole file afterwards."));
+                }
+            }
+
+            return found;
         }
         catch (Exception unreadable) when (unreadable is PdfFormatException or IOException or UnauthorizedAccessException)
         {
@@ -44,7 +66,7 @@ public static class BookPdfChecker
         SiteDiagnostic Found(string id, string message) => new(id, DiagnosticSeverity.Warning, message) { File = pdfFile };
     }
 
-    private static List<(string Name, bool Type3, SortedSet<int> Pages)> Fonts(PdfDocument document)
+    private static List<(string Name, bool Type3, SortedSet<int> Pages)> Fonts(PdfDocument document, SortedSet<int>? rgbImages)
     {
         var found = new Dictionary<(string, bool), SortedSet<int>>();
         var order = new List<(string, bool)>();
@@ -87,15 +109,38 @@ public static class BookPdfChecker
                 {
                     foreach (var key in nested.Keys)
                     {
-                        if (document.Dictionary(nested[key]) is { } inner && inner.Contains("Resources"))
+                        if (document.Dictionary(nested[key]) is not { } inner)
+                        {
+                            continue;
+                        }
+
+                        if (inner.Contains("Resources"))
                         {
                             Look(document.Dictionary(inner["Resources"]), visited, depth + 1);
+                        }
+
+                        if (rgbImages is not null && inner.IsName("Subtype", "Image") && IsRgb(document, inner["ColorSpace"], 0))
+                        {
+                            rgbImages.Add(number);
                         }
                     }
                 }
             }
         }
     }
+
+    private static bool IsRgb(PdfDocument document, object? space, int depth) => document.Resolve(space) switch
+    {
+        PdfName name => name.Value is "DeviceRGB" or "RGB" or "CalRGB",
+        List<object?> { Count: > 1 } array when depth < 4 => (array[0] as PdfName)?.Value switch
+        {
+            "CalRGB" => true,
+            "ICCBased" => document.Dictionary(array[1])?["N"] is 3L,
+            "Indexed" or "I" => IsRgb(document, array[1], depth + 1),
+            _ => false,
+        },
+        _ => false,
+    };
 
     private static (string Name, bool Type3)? Problem(PdfDocument document, PdfDictionary font)
     {

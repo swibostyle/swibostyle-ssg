@@ -32,6 +32,43 @@ internal sealed class PdfSample
         return sample;
     }
 
+    /// <summary>
+    /// The text that was added to a file after its first <paramref name="originalLength"/> bytes, with the
+    /// compressed streams of that part opened: what an update wrote, readable.
+    /// </summary>
+    public static string Added(byte[] file, int originalLength)
+    {
+        var text = new StringBuilder();
+        var at = originalLength;
+        while (true)
+        {
+            var start = file.AsSpan(at).IndexOf("\nstream\n"u8);
+            if (start < 0)
+            {
+                break;
+            }
+
+            var data = at + start + 8;
+            var length = file.AsSpan(data).IndexOf("\nendstream"u8);
+            text.Append(Encoding.Latin1.GetString(file, at, start)).Append("\nstream\n");
+            try
+            {
+                using var inflater = new System.IO.Compression.ZLibStream(new MemoryStream(file, data, length), System.IO.Compression.CompressionMode.Decompress);
+                using var plain = new MemoryStream();
+                inflater.CopyTo(plain);
+                text.Append(Encoding.Latin1.GetString(plain.ToArray()));
+            }
+            catch (InvalidDataException)
+            {
+                text.Append("(binary)");
+            }
+
+            at = data + length;
+        }
+
+        return text.Append(Encoding.Latin1.GetString(file, at, file.Length - at)).ToString();
+    }
+
     public byte[] ToBytes(bool packed = false)
     {
         var file = new MemoryStream();

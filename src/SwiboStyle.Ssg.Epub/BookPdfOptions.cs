@@ -34,6 +34,14 @@ public sealed record BookPdfOptions
     /// <summary>The bleed around each page, as CSS writes it, such as <c>3mm</c>.</summary>
     public string? Bleed { get; init; }
 
+    /// <summary>
+    /// RGB colours of the PDF (<c>#rrggbb</c>) and the print colour each is replaced with. A browser writes every
+    /// colour as RGB; this says which of them stand for black ink only, for a fixed mix, for a spot ink, or for
+    /// the registration colour. The viewer draws crop marks in <c>#010101</c>, so that they can be told from black.
+    /// Colours that are not listed stay as they are.
+    /// </summary>
+    public IReadOnlyDictionary<string, BookPdfColor> Colors { get; init; } = new Dictionary<string, BookPdfColor>();
+
     /// <summary>How long the whole run may take before it is stopped.</summary>
     public TimeSpan Timeout { get; init; } = TimeSpan.FromMinutes(10);
 }
