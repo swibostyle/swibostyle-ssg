@@ -10,8 +10,7 @@ namespace SwiboStyle.Ssg.Epub.Pdf;
 internal sealed class PdfDocument
 {
     private readonly byte[] _data;
-    private readonly Dictionary<int, (int Offset, int Generation)> _offsets = [];
-    private readonly Dictionary<int, (int Stream, int Index)> _packed = [];
+    private readonly Dictionary<int, Entry> _entries = [];
     private readonly Dictionary<int, object?> _objects = [];
     private readonly Dictionary<int, List<object?>> _unpacked = [];
 
@@ -32,7 +31,20 @@ internal sealed class PdfDocument
             throw new PdfFormatException("The file is encrypted.");
         }
 
-        Size = Math.Max(Trailer["Size"] is long size ? (int)size : 0, Math.Max(_offsets.Keys.DefaultIfEmpty().Max(), _packed.Keys.DefaultIfEmpty().Max()) + 1);
+        Size = Math.Max(Trailer["Size"] is long size ? (int)size : 0, _entries.Keys.DefaultIfEmpty().Max() + 1);
+    }
+
+    /// <summary>
+    /// Where an object is: at an offset of the file, or at an index of an object stream; neither when it is free.
+    /// The newest revision is read first, and what it says about an object is not replaced by an older one.
+    /// </summary>
+    private readonly record struct Entry(int Offset, int Stream, int Index)
+    {
+        public static Entry Free => new(-1, -1, 0);
+
+        public static Entry At(int offset) => new(offset, -1, 0);
+
+        public static Entry In(int stream, int index) => new(-1, stream, index);
     }
 
     /// <summary>The bytes of the file.</summary>
@@ -87,14 +99,17 @@ internal sealed class PdfDocument
         }
 
         object? value = null;
-        if (_offsets.TryGetValue(number, out var place))
+        if (_entries.TryGetValue(number, out var entry))
         {
-            value = ReadIndirect(place.Offset, number);
-        }
-        else if (_packed.TryGetValue(number, out var packed))
-        {
-            var objects = Unpack(packed.Stream);
-            value = packed.Index < objects.Count ? objects[packed.Index] : null;
+            if (entry.Stream >= 0)
+            {
+                var objects = Unpack(entry.Stream);
+                value = entry.Index < objects.Count ? objects[entry.Index] : null;
+            }
+            else
+            {
+                value = ReadIndirect(entry.Offset, number);
+            }
         }
 
         _objects[number] = value;
@@ -246,7 +261,7 @@ internal sealed class PdfDocument
 
     private int LastIndexOf(ReadOnlySpan<byte> text) => _data.AsSpan().LastIndexOf(text);
 
-    private PdfDictionary? ReadCrossReferences(int offset, HashSet<int> visited)
+    private PdfDictionary? ReadCrossReferences(int offset, HashSet<int> visited, bool earlier = true)
     {
         if (offset < 0 || offset >= _data.Length || !visited.Add(offset))
         {
@@ -259,6 +274,7 @@ internal sealed class PdfDocument
         if (_data.AsSpan(lexer.Position).StartsWith("xref"u8))
         {
             lexer.Position += 4;
+            var table = new List<(int Number, Entry Entry)>();
             while (true)
             {
                 lexer.SkipSpace();
@@ -276,23 +292,31 @@ internal sealed class PdfDocument
                 for (var index = 0; index < count; index++)
                 {
                     var place = lexer.Read(references: false);
-                    var generation = lexer.Read(references: false);
+                    lexer.Read(references: false);
                     var kind = lexer.Read(references: false);
-                    if (place is long at && generation is long g && kind is PdfLexer.Keyword { Text: "n" })
+                    if (place is long at && kind is PdfLexer.Keyword { Text: "n" })
                     {
-                        _offsets.TryAdd((int)first + index, ((int)at, (int)g));
+                        table.Add(((int)first + index, Entry.At((int)at)));
                     }
                     else if (kind is PdfLexer.Keyword { Text: "f" })
                     {
-                        _offsets.TryAdd((int)first + index, (-1, 0));
+                        table.Add(((int)first + index, Entry.Free));
                     }
                 }
             }
 
             trailer = lexer.Read() as PdfDictionary ?? throw new PdfFormatException("A cross-reference table has no trailer.");
+
+            // In a hybrid file the table calls the objects of object streams free, and a stream named beside it
+            // says where they really are: the stream belongs to the same revision and is heard first.
             if (trailer["XRefStm"] is long hybrid)
             {
-                ReadCrossReferences((int)hybrid, visited);
+                ReadCrossReferences((int)hybrid, visited, earlier: false);
+            }
+
+            foreach (var (number, entry) in table)
+            {
+                _entries.TryAdd(number, entry);
             }
         }
         else
@@ -300,15 +324,13 @@ internal sealed class PdfDocument
             var stream = ReadIndirect(offset, null) as PdfStream ?? throw new PdfFormatException("The cross-reference data is neither a table nor a stream.");
             trailer = stream.Dictionary;
             var bytes = Decode(stream) ?? throw new PdfFormatException("The cross-reference stream uses a filter that is not supported.");
-            var widths = (Resolve(trailer["W"]) as List<object?> ?? []).Select(width => (int)(long)width!).ToArray();
-            if (widths.Length != 3)
+            var widths = (Resolve(trailer["W"]) as List<object?> ?? []).Select(Whole).ToArray();
+            if (widths.Length != 3 || widths.Any(width => width is < 0 or > 8))
             {
                 throw new PdfFormatException("The cross-reference stream is damaged.");
             }
 
-            var sections = Resolve(trailer["Index"]) is List<object?> index
-                ? index.Select(value => (int)(long)value!).ToArray()
-                : [0, (int)(long)(trailer["Size"] ?? 0L)];
+            var sections = Resolve(trailer["Index"]) is List<object?> index ? index.Select(Whole).ToArray() : [0, Whole(trailer["Size"])];
             var read = 0;
             for (var section = 0; section + 1 < sections.Length; section += 2)
             {
@@ -318,17 +340,12 @@ internal sealed class PdfDocument
                     var second = Field(widths[1]);
                     var third = Field(widths[2]);
                     var number = sections[section] + entry;
-                    if (_offsets.ContainsKey(number) || _packed.ContainsKey(number))
+                    _entries.TryAdd(number, type switch
                     {
-                        continue;
-                    }
-
-                    switch (type)
-                    {
-                        case 0: _offsets[number] = (-1, 0); break;
-                        case 1: _offsets[number] = ((int)second, (int)third); break;
-                        case 2: _packed[number] = ((int)second, (int)third); break;
-                    }
+                        1 => Entry.At((int)second),
+                        2 => Entry.In((int)second, (int)third),
+                        _ => Entry.Free,
+                    });
                 }
             }
 
@@ -344,13 +361,16 @@ internal sealed class PdfDocument
             }
         }
 
-        if (trailer["Prev"] is long previous)
+        if (earlier && trailer["Prev"] is long previous)
         {
             ReadCrossReferences((int)previous, visited);
         }
 
         return trailer;
     }
+
+    private static int Whole(object? value) =>
+        value is long whole and >= 0 and <= int.MaxValue ? (int)whole : throw new PdfFormatException("The cross-reference stream is damaged: a number is missing where one belongs.");
 
     private object? ReadIndirect(int offset, int? expected)
     {
