@@ -50,10 +50,9 @@ public static class BookPdf
 
         var style = PageStyle(options);
         var browser = FindBrowser(options.Browser);
-        var viewer = options.ViewerDirectory ?? await BookPdfViewer.EnsureAsync(cancellationToken);
-        if (!File.Exists(Path.Combine(viewer, "index.html")))
+        if (options.ViewerDirectory is { } named && !File.Exists(Path.Combine(named, "index.html")))
         {
-            throw new DirectoryNotFoundException($"'{viewer}' does not hold the Vivliostyle viewer: it has no index.html.");
+            throw new DirectoryNotFoundException($"'{named}' does not hold the Vivliostyle viewer: it has no index.html.");
         }
 
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -62,6 +61,7 @@ public static class BookPdf
         var reported = new Reported();
         try
         {
+            var viewer = options.ViewerDirectory ?? await BookPdfViewer.EnsureAsync(limit.Token);
             var book = Path.Combine(work, "book");
             ZipFile.ExtractToDirectory(epubFile, book);
             var package = PackageDocument(book, epubFile);

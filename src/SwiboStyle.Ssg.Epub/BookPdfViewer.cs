@@ -50,7 +50,7 @@ public static class BookPdfViewer
         }
 
         using var stream = new MemoryStream(package);
-        await InstallAsync(stream, directory, cancellationToken);
+        await InstallAsync(stream, directory, replace: false, cancellationToken);
         return directory;
     }
 
@@ -61,7 +61,14 @@ public static class BookPdfViewer
     /// <param name="directory">Where the files of the viewer go. What is there is replaced.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     /// <exception cref="InvalidOperationException">The content is not that of the expected package.</exception>
-    public static async Task InstallAsync(Stream package, string directory, CancellationToken cancellationToken = default)
+    public static Task InstallAsync(Stream package, string directory, CancellationToken cancellationToken = default) =>
+        InstallAsync(package, directory, replace: true, cancellationToken);
+
+    /// <summary>
+    /// Without <paramref name="replace"/>, a viewer that another run put there in the meantime is kept and used:
+    /// runs that start together on an empty cache do not take the files away from each other.
+    /// </summary>
+    private static async Task InstallAsync(Stream package, string directory, bool replace, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(package);
         ArgumentException.ThrowIfNullOrEmpty(directory);
@@ -104,13 +111,25 @@ public static class BookPdfViewer
                 }
             }
 
+            var index = Path.Combine(target, "index.html");
+            if (!replace && File.Exists(index))
+            {
+                return;
+            }
+
             if (Directory.Exists(target))
             {
                 Directory.Delete(target, recursive: true);
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            Directory.Move(staging, target);
+            try
+            {
+                Directory.Move(staging, target);
+            }
+            catch (IOException) when (!replace && File.Exists(index))
+            {
+            }
         }
         finally
         {
