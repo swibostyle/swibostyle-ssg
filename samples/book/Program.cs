@@ -70,6 +70,7 @@ return await SitePreview.RunAsync(args, async () =>
     {
         var pdfFile = Path.ChangeExtension(epubFile, ".pdf") is var changed && changed != epubFile ? changed : epubFile + ".pdf";
         await BookPdf.WriteAsync(epubFile, pdfFile);
+        BookPdfChecker.Check(pdfFile).Write();
         Console.WriteLine($"Wrote {pdfFile}.");
     }
 
