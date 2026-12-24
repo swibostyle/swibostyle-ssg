@@ -22,6 +22,15 @@ public sealed class BookPdfTests : IDisposable
               const page = document.createElement('div');
               page.setAttribute('data-vivliostyle-page-container', 'true');
               page.textContent = text.length + ' ' + (options.get('style') || '');
+              if ((options.get('style') || '').includes('marks')) {
+                page.style.width = '816px';
+                page.style.height = '1056px';
+                const bleed = document.createElement('div');
+                bleed.setAttribute('data-vivliostyle-bleed-box', 'true');
+                bleed.style.inset = '48px';
+                bleed.style.padding = '12px';
+                page.append(bleed);
+              }
               document.body.append(page);
             }
             window.coreViewer = { readyState: 'complete' };
@@ -62,11 +71,23 @@ public sealed class BookPdfTests : IDisposable
             Size = "128mm,182mm",
             CropMarks = true,
             Bleed = "3mm",
+            Colors = new Dictionary<string, BookPdfColor> { ["#000000"] = BookPdfColor.BlackOnly },
         };
 
         await BookPdf.WriteAsync(Epub, Pdf, options);
 
-        Assert.Equal("%PDF-"u8.ToArray(), File.ReadAllBytes(Pdf)[..5]);
+        var file = File.ReadAllBytes(Pdf);
+        Assert.Equal("%PDF-"u8.ToArray(), file[..5]);
+        var text = System.Text.Encoding.Latin1.GetString(file);
+        Assert.Contains("/BleedBox [36 36 576 756]", text, StringComparison.Ordinal);
+        Assert.Contains("/TrimBox [45 45 567 747]", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(BookPdfChecker.Check(Pdf, rgb: true), found => found.Message.Contains("#000000", StringComparison.Ordinal));
+
+        await BookPdf.WriteAsync(Epub, Pdf, options with { CropMarks = false, Colors = new Dictionary<string, BookPdfColor>() });
+
+        text = System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(Pdf));
+        Assert.DoesNotContain("/TrimBox", text, StringComparison.Ordinal);
+        Assert.Contains(BookPdfChecker.Check(Pdf, rgb: true), found => found.Message.Contains("#000000", StringComparison.Ordinal));
     }
 
     [Fact]
