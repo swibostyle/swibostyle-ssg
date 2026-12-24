@@ -302,7 +302,7 @@ public static class BookPdf
             {
                 found.TrySetResult(text[Marker.Length..].Trim());
             }
-            else if (!found.Task.IsCompleted)
+            else
             {
                 reported.Add(text);
             }
