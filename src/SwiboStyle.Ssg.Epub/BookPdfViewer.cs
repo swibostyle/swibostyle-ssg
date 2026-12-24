@@ -52,7 +52,7 @@ public static class BookPdfViewer
         {
             throw new InvalidOperationException(
                 $"The Vivliostyle viewer {Version} could not be fetched from {PackageUri}: {failed.Message} "
-                + "Fetch the package another way and unpack it with BookPdfViewer.InstallAsync, or name a viewer in BookPdfOptions.ViewerDirectory.",
+                + "Fetch the package another way and unpack it with BookPdfViewer.InstallAsync, or name a viewer in BookPdfTools.ViewerDirectory.",
                 failed);
         }
 

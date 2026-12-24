@@ -51,7 +51,7 @@ public static class BookPdfPress
             throw new ArgumentException($"The result would be written over the PDF it is made of ('{pressFile}'). Give it another name.", nameof(pressFile));
         }
 
-        var command = options.Command is { Count: > 0 } given ? given
+        var command = options.Tools.Ghostscript is { Count: > 0 } given ? given
             : [OperatingSystem.IsWindows() ? "gswin64c" : "gs"];
         var linuxPaths = Path.GetFileNameWithoutExtension(command[0]).Equals("wsl", StringComparison.OrdinalIgnoreCase);
         string Seen(string path) => linuxPaths ? LinuxPath(path) : path;
@@ -162,7 +162,7 @@ public static class BookPdfPress
             {
                 throw new InvalidOperationException(
                     $"Could not start '{command[0]}' to convert the PDF: {missing.Message} "
-                    + "Install Ghostscript, or say how to run it in BookPdfPressOptions.Command.",
+                    + "Install Ghostscript, or say how to run it in BookPdfTools.Ghostscript.",
                     missing);
             }
 

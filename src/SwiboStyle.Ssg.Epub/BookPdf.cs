@@ -51,8 +51,8 @@ public static class BookPdf
 
         var style = PageStyle(options);
         var colors = Table(options.Colors);
-        var browser = FindBrowser(options.Browser);
-        if (options.ViewerDirectory is { } named && !File.Exists(Path.Combine(named, "index.html")))
+        var browser = FindBrowser(options.Tools.Browser);
+        if (options.Tools.ViewerDirectory is { } named && !File.Exists(Path.Combine(named, "index.html")))
         {
             throw new DirectoryNotFoundException($"'{named}' does not hold the Vivliostyle viewer: it has no index.html.");
         }
@@ -63,7 +63,7 @@ public static class BookPdf
         var reported = new Reported();
         try
         {
-            var viewer = options.ViewerDirectory ?? await BookPdfViewer.EnsureAsync(options.ViewerCache, limit.Token);
+            var viewer = options.Tools.ViewerDirectory ?? await BookPdfViewer.EnsureAsync(options.Tools.ViewerCache, limit.Token);
             var book = Path.Combine(work, "book");
             ZipFile.ExtractToDirectory(epubFile, book);
             var package = PackageDocument(book, epubFile);
@@ -364,7 +364,7 @@ public static class BookPdf
             ?? places.FirstOrDefault(File.Exists)
             ?? throw new InvalidOperationException(
                 "No browser was found to make the PDF. Install Chrome, Chromium or Edge, "
-                + "or name one in BookPdfOptions.Browser.");
+                + "or name one in BookPdfTools.Browser.");
     }
 
     private static Process StartBrowser(string browser, string profile, BookPdfOptions options, Reported reported, out TaskCompletionSource<string> endpoint)
@@ -380,7 +380,7 @@ public static class BookPdf
         foreach (var argument in (string[])
                  [
                      "--headless=new", "--remote-debugging-port=0", $"--user-data-dir={profile}", "--no-first-run",
-                     "--no-default-browser-check", "--disable-extensions", "--disable-background-networking", .. options.BrowserArguments, "about:blank",
+                     "--no-default-browser-check", "--disable-extensions", "--disable-background-networking", .. options.Tools.BrowserArguments, "about:blank",
                  ])
         {
             start.ArgumentList.Add(argument);

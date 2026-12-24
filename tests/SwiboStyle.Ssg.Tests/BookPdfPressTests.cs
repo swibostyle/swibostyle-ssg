@@ -37,7 +37,7 @@ public sealed class BookPdfPressTests : IDisposable
 
         File.WriteAllText(Pdf, "pdf");
 
-        await BookPdfPress.WriteAsync(Pdf, Press, new BookPdfPressOptions { Command = ["sh", Script(StandIn), "first"] });
+        await BookPdfPress.WriteAsync(Pdf, Press, new BookPdfPressOptions { Tools = new BookPdfTools { Ghostscript = ["sh", Script(StandIn), "first"] } });
 
         var lines = File.ReadAllLines(Press);
         Assert.Equal(
@@ -74,7 +74,7 @@ public sealed class BookPdfPressTests : IDisposable
         File.WriteAllText(profile, "icc");
         var options = new BookPdfPressOptions
         {
-            Command = ["sh", Script(StandIn)],
+            Tools = new BookPdfTools { Ghostscript = ["sh", Script(StandIn)] },
             IccProfile = profile,
             OutputCondition = "Our press (matte)",
             Arguments = ["-dDetectDuplicateImages=true"],
@@ -114,7 +114,7 @@ public sealed class BookPdfPressTests : IDisposable
         Environment.SetEnvironmentVariable("SWIBO_TEST_OUT", seen);
         try
         {
-            await Assert.ThrowsAsync<InvalidOperationException>(() => BookPdfPress.WriteAsync(Pdf, Press, new BookPdfPressOptions { Command = [wsl, "gs"], PdfX = false }));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => BookPdfPress.WriteAsync(Pdf, Press, new BookPdfPressOptions { Tools = new BookPdfTools { Ghostscript = [wsl, "gs"] }, PdfX = false }));
         }
         finally
         {
@@ -139,21 +139,21 @@ public sealed class BookPdfPressTests : IDisposable
         await Assert.ThrowsAsync<FileNotFoundException>(() => BookPdfPress.WriteAsync(Path.Combine(_directory, "none.pdf"), Press));
         await Assert.ThrowsAsync<FileNotFoundException>(() => BookPdfPress.WriteAsync(Pdf, Press, new BookPdfPressOptions { IccProfile = Path.Combine(_directory, "none.icc") }));
 
-        var missing = await Assert.ThrowsAsync<InvalidOperationException>(() => BookPdfPress.WriteAsync(Pdf, Press, new BookPdfPressOptions { Command = ["swibo-no-such-program"] }));
+        var missing = await Assert.ThrowsAsync<InvalidOperationException>(() => BookPdfPress.WriteAsync(Pdf, Press, new BookPdfPressOptions { Tools = new BookPdfTools { Ghostscript = ["swibo-no-such-program"] } }));
         Assert.StartsWith("Could not start 'swibo-no-such-program' to convert the PDF:", missing.Message, StringComparison.Ordinal);
-        Assert.Contains("BookPdfPressOptions.Command", missing.Message, StringComparison.Ordinal);
+        Assert.Contains("BookPdfTools.Ghostscript", missing.Message, StringComparison.Ordinal);
         if (OperatingSystem.IsWindows())
         {
             return;
         }
 
         var failed = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => BookPdfPress.WriteAsync(Pdf, Press, new BookPdfPressOptions { Command = ["sh", Script("echo 'no such device' >&2; exit 2")] }));
+            () => BookPdfPress.WriteAsync(Pdf, Press, new BookPdfPressOptions { Tools = new BookPdfTools { Ghostscript = ["sh", Script("echo 'no such device' >&2; exit 2")] } }));
         Assert.Equal($"Ghostscript ended with code 2 and the PDF was not converted.{Environment.NewLine}no such device", failed.Message);
-        var nothing = await Assert.ThrowsAsync<InvalidOperationException>(() => BookPdfPress.WriteAsync(Pdf, Press, new BookPdfPressOptions { Command = ["sh", Script("exit 0")] }));
+        var nothing = await Assert.ThrowsAsync<InvalidOperationException>(() => BookPdfPress.WriteAsync(Pdf, Press, new BookPdfPressOptions { Tools = new BookPdfTools { Ghostscript = ["sh", Script("exit 0")] } }));
         Assert.StartsWith($"Ghostscript ended without an error, and '{Press}' was not written.", nothing.Message, StringComparison.Ordinal);
         var late = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => BookPdfPress.WriteAsync(Pdf, Press, new BookPdfPressOptions { Command = ["sh", Script("sleep 30")], Timeout = TimeSpan.FromMilliseconds(300) }));
+            () => BookPdfPress.WriteAsync(Pdf, Press, new BookPdfPressOptions { Tools = new BookPdfTools { Ghostscript = ["sh", Script("sleep 30")] }, Timeout = TimeSpan.FromMilliseconds(300) }));
         Assert.StartsWith("Converting the PDF took longer than 00:00:00.3000000 and was stopped.", late.Message, StringComparison.Ordinal);
     }
 
@@ -170,7 +170,7 @@ public sealed class BookPdfPressTests : IDisposable
         File.WriteAllBytes(Pdf, PdfSample.WithPages(resources, "1 0 0 rg 10 10 50 50 re f BT /F1 12 Tf 20 100 Td (Hello) Tj ET").ToBytes());
         Assert.Equal([BookPdfChecker.FontNotEmbedded, BookPdfChecker.RgbColor], BookPdfChecker.Check(Pdf, rgb: true).Select(found => found.Id));
 
-        await BookPdfPress.WriteAsync(Pdf, Press, new BookPdfPressOptions { Command = [ghostscript] });
+        await BookPdfPress.WriteAsync(Pdf, Press, new BookPdfPressOptions { Tools = new BookPdfTools { Ghostscript = [ghostscript] } });
 
         Assert.Empty(BookPdfChecker.Check(Press, rgb: true));
         var text = System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(Press));
