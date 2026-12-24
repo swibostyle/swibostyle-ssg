@@ -26,6 +26,12 @@ public sealed record BookPdfOptions
     /// </summary>
     public IReadOnlyDictionary<string, BookPdfColor> Colors { get; init; } = new Dictionary<string, BookPdfColor>();
 
+    /// <summary>
+    /// Whether the PDF gets an outline (bookmarks) of the headings of the book, nested as their levels are.
+    /// The browser writes it from the headings it laid out, so a heading that is not shown is not in it.
+    /// </summary>
+    public bool Outline { get; init; } = true;
+
     /// <summary>How long the whole run may take before it is stopped.</summary>
     public TimeSpan Timeout { get; init; } = TimeSpan.FromMinutes(10);
 }

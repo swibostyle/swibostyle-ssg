@@ -81,7 +81,7 @@ public static class BookPdf
                 using var socket = new ClientWebSocket();
                 await socket.ConnectAsync(new Uri(socketAddress), limit.Token);
                 var devTools = new DevTools(socket, reported);
-                var sheets = await PrintAsync(devTools, address, output, limit.Token);
+                var sheets = await PrintAsync(devTools, address, output, options.Outline, limit.Token);
                 await devTools.SendAsync("Browser.close", null, null, limit.Token);
                 Finish(output, sheets, colors);
             }
@@ -202,7 +202,7 @@ public static class BookPdf
     /// <summary>A sheet the viewer laid out larger than the page: its size, and where the bleed and the page end.</summary>
     private sealed record Sheet(double Width, double Height, Insets Bleed, Insets Trim);
 
-    private static async Task<IReadOnlyList<Sheet?>> PrintAsync(DevTools devTools, string address, string output, CancellationToken stopping)
+    private static async Task<IReadOnlyList<Sheet?>> PrintAsync(DevTools devTools, string address, string output, bool outline, CancellationToken stopping)
     {
         var target = await devTools.SendAsync("Target.createTarget", new JsonObject { ["url"] = "about:blank" }, null, stopping);
         var attached = await devTools.SendAsync(
@@ -269,6 +269,7 @@ public static class BookPdf
                 ["marginLeft"] = 0,
                 ["marginRight"] = 0,
                 ["transferMode"] = "ReturnAsStream",
+                ["generateDocumentOutline"] = outline,
             },
             session,
             stopping);
