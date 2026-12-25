@@ -169,8 +169,10 @@ public sealed class StaticSite : IAsyncDisposable
     /// Maps every file under a directory, keeping its relative path.
     /// Files with a name that is never served (see <see cref="RefusedPaths"/>) are skipped.
     /// What comes back says more about the files: <c>site.MapFiles("/", "Pages").Exclude("**/*.md")</c>.
-    /// A mapping that names its files with <see cref="SiteFiles.Include"/> decides about them over a mapping of the
-    /// whole directory, in whichever order the two are written, so that some files can be kept for one target:
+    /// Where two mappings copy one file to one place, the more specific decides, in whichever order they are written:
+    /// one that names its files with <see cref="SiteFiles.Include"/> before one that takes a whole directory, then the
+    /// one whose directory is further in. Two that are equally specific stop the build. So some files can be kept for
+    /// one target, by <c>site.MapFiles("/fonts/", "Pages/fonts").IncludeIf("print")</c> or by
     /// <c>site.MapFiles("/", "Pages").Include("fonts/**").IncludeIf("print")</c>.
     /// </summary>
     /// <param name="pathPrefix">The directory-style path that the directory is mapped to, such as <c>/</c>.</param>
@@ -189,7 +191,7 @@ public sealed class StaticSite : IAsyncDisposable
     /// <summary>Writes every mapped output to its file under <paramref name="outputDirectory"/>. Nothing in the directory is deleted.</summary>
     /// <returns>The files written, relative to the output directory, in the order they were mapped.</returns>
     /// <exception cref="InvalidOperationException">
-    /// Two routes are written to the same file, two mappings name the same file, a component is not where its route says,
+    /// Two routes are written to the same file, two equally specific mappings copy the same file, a component is not where its route says,
     /// or a route has parameters and nothing lists their values.
     /// </exception>
     /// <exception cref="DirectoryNotFoundException">A directory mapped with <see cref="MapFiles"/> does not exist.</exception>
@@ -333,40 +335,45 @@ public sealed class StaticSite : IAsyncDisposable
     }
 
     /// <summary>
-    /// Where a mapping that names its files and a mapping of a whole directory copy one file to one place, the one
-    /// that names it decides, whichever was written first. Then what is not for this target goes.
+    /// Where more than one mapping copies one file to one place, the most specific decides, whichever was written
+    /// first: one that names its files before one that takes a whole directory, then the one whose directory is
+    /// deeper. Two that are equally specific stop the build. Then what is not for this target goes.
     /// </summary>
     private static List<Output> Decided(IEnumerable<Output> mapped)
     {
         var outputs = mapped.ToList();
-        var named = new Dictionary<(string Path, string Source), int>();
-        foreach (var output in outputs.Where(output => output.Named))
+        var deciding = new Dictionary<(string Path, string Source), Output>();
+        foreach (var output in outputs.Where(output => output.SourceFile is not null))
         {
             var key = (output.Route.Path.Value, Path.GetFullPath(output.SourceFile!));
-            named[key] = named.GetValueOrDefault(key) + 1;
-            if (named[key] > 1)
+            if (!deciding.TryGetValue(key, out var other) || output.Specificity.CompareTo(other.Specificity) > 0)
+            {
+                deciding[key] = output;
+            }
+            else if (output.Specificity == other.Specificity)
             {
                 throw new InvalidOperationException(
-                    $"More than one mapping names the file '{output.SourceFile}' for '{output.Route.Path.Value}', so it is not clear which decides about it. "
-                    + "Narrow the patterns of one of them (Include, Exclude).");
+                    $"More than one mapping copies the file '{output.SourceFile}' to '{output.Route.Path.Value}', and none is more specific than the other, "
+                    + "so it is not clear which decides about it. Narrow one of them (Include, Exclude), or map a directory further in.");
             }
         }
 
         return [.. outputs.Where(output =>
             !output.Withheld
-            && (output.Named || output.SourceFile is not { } source || !named.ContainsKey((output.Route.Path.Value, Path.GetFullPath(source)))))];
+            && (output.SourceFile is not { } source || ReferenceEquals(deciding[(output.Route.Path.Value, Path.GetFullPath(source))], output)))];
     }
 
     private List<Output> FilesIn(string prefix, string sourceDirectory, Func<string, bool>? include, SiteFiles files)
     {
         var withheld = !IsForTarget(files.IncludedFor, files.ExcludedFor);
+        var specificity = (files.NamesFiles, Path.GetFullPath(sourceDirectory).TrimEnd(Path.DirectorySeparatorChar).Length);
         var outputs = new List<Output>();
         foreach (var source in Directory.EnumerateFiles(sourceDirectory, "*", SearchOption.AllDirectories))
         {
             var relativeFile = Path.GetRelativePath(sourceDirectory, source).Replace(Path.DirectorySeparatorChar, '/');
             if (!RefusedPaths.IsRefused(relativeFile) && (include is null || include(relativeFile)) && files.Has(relativeFile))
             {
-                outputs.Add(new Output(new SiteRoute(SitePath.Parse(prefix + relativeFile), SiteRouteKind.File), SourceFile: source, Withheld: withheld, Named: files.NamesFiles));
+                outputs.Add(new Output(new SiteRoute(SitePath.Parse(prefix + relativeFile), SiteRouteKind.File), SourceFile: source, Withheld: withheld, Specificity: specificity));
             }
         }
 
@@ -408,5 +415,5 @@ public sealed class StaticSite : IAsyncDisposable
         Func<SiteContext, Task<SiteContent?>>? Handler = null,
         string? SourceFile = null,
         bool Withheld = false,
-        bool Named = false);
+        (bool Named, int Depth) Specificity = default);
 }

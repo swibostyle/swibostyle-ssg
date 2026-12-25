@@ -29,7 +29,7 @@ public sealed class SiteFiles
 
     /// <summary>
     /// Leaves out the files that match none of these patterns. A mapping that names its files this way decides about
-    /// them over a mapping of the whole directory; two that name the same file stop the build.
+    /// them over a mapping of a whole directory.
     /// </summary>
     /// <exception cref="ArgumentException">A pattern is empty.</exception>
     public SiteFiles Include(params string[] patterns)

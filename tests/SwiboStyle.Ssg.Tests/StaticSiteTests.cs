@@ -245,13 +245,19 @@ public sealed class StaticSiteTests : IDisposable
         builder.Target = target;
         await using var site = builder.Build();
         await using var reversed = builder.Build();
+        await using var byDirectory = builder.Build();
         site.MapFiles("/", source).Exclude("**/*.md", "*.razor");
         site.MapFiles("/", source).Include("fonts/**", "/style/print.cs?").IncludeIf("print");
         reversed.MapFiles("/", source).Include("fonts/**", "/style/print.cs?").IncludeIf("print");
         reversed.MapFiles("/", source).Exclude("**/*.md", "*.razor");
 
         Assert.Equal(expected, (await site.GenerateAsync(Path.Combine(_directory, "output"))).Order(StringComparer.Ordinal));
+        byDirectory.MapFiles("/fonts/", Path.Combine(source, "fonts")).IncludeIf("print");
+        byDirectory.MapFiles("/", source).Exclude("**/*.md", "*.razor");
+        byDirectory.MapFiles("/", source).Include("style/print.css").IncludeIf("print");
+
         Assert.Equal(expected, (await reversed.GenerateAsync(Path.Combine(_directory, "reversed"))).Order(StringComparer.Ordinal));
+        Assert.Equal(expected, (await byDirectory.GenerateAsync(Path.Combine(_directory, "by-directory"))).Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -277,14 +283,14 @@ public sealed class StaticSiteTests : IDisposable
         twice.MapFiles("/", source).Include("*.txt");
         twice.MapFiles("/", source).Include("a.*").IncludeIf("print");
         var unclear = await Assert.ThrowsAsync<InvalidOperationException>(() => twice.GenerateAsync(Path.Combine(_directory, "twice")));
-        Assert.StartsWith("More than one mapping names the file", unclear.Message, StringComparison.Ordinal);
-        Assert.Contains("for '/a.txt'", unclear.Message, StringComparison.Ordinal);
+        Assert.StartsWith("More than one mapping copies the file", unclear.Message, StringComparison.Ordinal);
+        Assert.Contains("to '/a.txt'", unclear.Message, StringComparison.Ordinal);
 
         await using var whole = StaticSite.CreateBuilder().Build();
         whole.MapFiles("/", source);
-        whole.MapFiles("/", source);
+        whole.MapFiles("/", source).ExcludeIf("print");
         var same = await Assert.ThrowsAsync<InvalidOperationException>(() => whole.GenerateAsync(Path.Combine(_directory, "whole")));
-        Assert.StartsWith("More than one route is written to", same.Message, StringComparison.Ordinal);
+        Assert.StartsWith("More than one mapping copies the file", same.Message, StringComparison.Ordinal);
     }
 
     [Fact]
