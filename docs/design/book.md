@@ -26,7 +26,7 @@ Book/
 await using var site = StaticSite.CreateBuilder().Build();
 var chapters = site.MapMarkdownPages<ChapterPage>("Pages", options, typeof(Book).Assembly);
 site.MapPages("/", "Pages/", typeof(Book).Assembly);
-site.MapFiles("/", "Pages", file => !file.EndsWith(".md") && !file.EndsWith(".razor"));
+site.MapFiles("/", "Pages").Exclude("**/*.md", "**/*.razor");
 
 await site.WriteEpubAsync("dist/book.epub", new EpubBook
 {

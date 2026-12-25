@@ -53,10 +53,8 @@ return await SitePreview.RunAsync(args, async () =>
     await using var site = builder.Build();
     var chapters = site.MapMarkdownPages<ChapterPage>("Pages", Book.Markdown, typeof(Book).Assembly);
     site.MapPages("/", "Pages/", typeof(Book).Assembly);
-    site.MapFiles("/", "Pages", file =>
-        !file.EndsWith(".md", StringComparison.Ordinal)
-        && !file.EndsWith(".razor", StringComparison.Ordinal)
-        && (Book.Target == "print" || file != "style/print.css"));
+    site.MapFiles("/", "Pages").Exclude("**/*.md", "**/*.razor");
+    site.MapFiles("/", "Pages").Include("style/print.css").IncludeIf("print");
 
     var files = await site.WriteEpubAsync(epubFile, new EpubBook
     {
