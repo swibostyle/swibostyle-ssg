@@ -16,10 +16,9 @@ if (SsgApp.IsBuild)
 {
     site.Static.MapMarkdownPages<DocPage>(SiteData.ContentDirectory);
 
-    site.Static
-        .MapPage<NotFound>()
-        .MapFiles("/", SiteData.ContentDirectory, file => !MarkdownTree.IsMarkdownFile(file))
-        .MapFiles("/", "assets");
+    site.Static.MapPage<NotFound>();
+    site.Static.MapFiles("/", SiteData.ContentDirectory, file => !MarkdownTree.IsMarkdownFile(file));
+    site.Static.MapFiles("/", "assets");
 }
 
 return await site.RunAsync();

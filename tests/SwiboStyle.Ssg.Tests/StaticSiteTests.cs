@@ -215,8 +215,8 @@ public sealed class StaticSiteTests : IDisposable
             (".env", "secret"),
             ("images/AGENTS.md", "instructions"));
         await using var site = StaticSite.CreateBuilder().Build();
-        site.MapFiles("/", source, file => !file.EndsWith(".md", StringComparison.Ordinal))
-            .MapFiles("/copy/", source);
+        site.MapFiles("/", source, file => !file.EndsWith(".md", StringComparison.Ordinal));
+        site.MapFiles("/copy/", source);
 
         var written = await site.GenerateAsync(Path.Combine(_directory, "output"));
 
@@ -225,6 +225,72 @@ public sealed class StaticSiteTests : IDisposable
             written);
         Assert.Equal("<svg/>", Read("output/copy/images/figure.svg"));
         Assert.False(File.Exists(Path.Combine(_directory, "output", ".env")));
+    }
+
+    [Theory]
+    [InlineData("print", new[] { "fonts/body.ttf", "notes/deep/more.txt", "robots.txt", "style/book.css", "style/print.css" })]
+    [InlineData("epub", new[] { "notes/deep/more.txt", "robots.txt", "style/book.css" })]
+    [InlineData(null, new[] { "notes/deep/more.txt", "robots.txt", "style/book.css" })]
+    public async Task AMappingThatNamesFilesDecidesAboutThemInEitherOrder(string? target, string[] expected)
+    {
+        var source = SourceDirectory(
+            ("robots.txt", "robots"),
+            ("style/book.css", "book"),
+            ("style/print.css", "print"),
+            ("fonts/body.ttf", "font"),
+            ("notes/draft.md", "draft"),
+            ("notes/deep/more.txt", "more"),
+            ("Page.razor", "page"));
+        var builder = StaticSite.CreateBuilder();
+        builder.Target = target;
+        await using var site = builder.Build();
+        await using var reversed = builder.Build();
+        await using var byDirectory = builder.Build();
+        site.MapFiles("/", source).Exclude("**/*.md", "*.razor");
+        site.MapFiles("/", source).Include("fonts/**", "/style/print.cs?").IncludeIf("print");
+        reversed.MapFiles("/", source).Include("fonts/**", "/style/print.cs?").IncludeIf("print");
+        reversed.MapFiles("/", source).Exclude("**/*.md", "*.razor");
+
+        Assert.Equal(expected, (await site.GenerateAsync(Path.Combine(_directory, "output"))).Order(StringComparer.Ordinal));
+        byDirectory.MapFiles("/fonts/", Path.Combine(source, "fonts")).IncludeIf("print");
+        byDirectory.MapFiles("/", source).Exclude("**/*.md", "*.razor");
+        byDirectory.MapFiles("/", source).Include("style/print.css").IncludeIf("print");
+
+        Assert.Equal(expected, (await reversed.GenerateAsync(Path.Combine(_directory, "reversed"))).Order(StringComparer.Ordinal));
+        Assert.Equal(expected, (await byDirectory.GenerateAsync(Path.Combine(_directory, "by-directory"))).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task PatternsMatchWholeRelativePathsAndTargetsCanBeLeftOut()
+    {
+        var source = SourceDirectory(("a.txt", "a"), ("sub/a.txt", "a"), ("sub/b.txt", "b"), ("sub/deep/a.txt", "a"), ("A.TXT", "upper"));
+        var builder = StaticSite.CreateBuilder();
+        builder.Target = "print";
+        await using var site = builder.Build();
+        site.MapFiles("/one/", source).Include("*.txt");
+        site.MapFiles("/all/", source).Include("**/a.txt");
+        site.MapFiles("/under/", source).Include("sub/**").Exclude("sub/*/**");
+        site.MapFiles("/not-print/", source).ExcludeIf("print");
+
+        var written = await site.GenerateAsync(Path.Combine(_directory, "output"));
+
+        Assert.Equal(
+            ["all/a.txt", "all/sub/a.txt", "all/sub/deep/a.txt", "one/a.txt", "under/sub/a.txt", "under/sub/b.txt"],
+            written.Order(StringComparer.Ordinal));
+        Assert.Throws<ArgumentException>(() => site.MapFiles("/", source).Include(""));
+
+        await using var twice = StaticSite.CreateBuilder().Build();
+        twice.MapFiles("/", source).Include("*.txt");
+        twice.MapFiles("/", source).Include("a.*").IncludeIf("print");
+        var unclear = await Assert.ThrowsAsync<InvalidOperationException>(() => twice.GenerateAsync(Path.Combine(_directory, "twice")));
+        Assert.StartsWith("More than one mapping copies the file", unclear.Message, StringComparison.Ordinal);
+        Assert.Contains("to '/a.txt'", unclear.Message, StringComparison.Ordinal);
+
+        await using var whole = StaticSite.CreateBuilder().Build();
+        whole.MapFiles("/", source);
+        whole.MapFiles("/", source).ExcludeIf("print");
+        var same = await Assert.ThrowsAsync<InvalidOperationException>(() => whole.GenerateAsync(Path.Combine(_directory, "whole")));
+        Assert.StartsWith("More than one mapping copies the file", same.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -245,7 +311,8 @@ public sealed class StaticSiteTests : IDisposable
         await using var generatedAndFile = StaticSite.CreateBuilder().Build();
         await using var pageAndGenerated = StaticSite.CreateBuilder().Build();
         pageAndFile.MapPage<SamplePages.Index>().MapFiles("/", source);
-        generatedAndFile.MapFiles("/", source).Map("/feed.xml", _ => "generated");
+        generatedAndFile.MapFiles("/", source);
+        generatedAndFile.Map("/feed.xml", _ => "generated");
         pageAndGenerated.Map("/index.html", _ => "generated").MapPage<SamplePages.Index>();
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => pageAndFile.GenerateAsync(output));
