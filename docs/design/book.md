@@ -155,8 +155,8 @@ await using var site = builder.Build();
 ## 確かめ方
 
 テストは、ZIP の並び、パッケージ文書と目次の中身、参照の書き換え、止めるべき入力を見る。
-規格への適合は EPUBCheck で確かめる。見本の本は、EPUBCheck 5.3.0 でエラーも警告も無い。
-EPUBCheck は Java の道具なので、パッケージにも CI にも入れていない。手元で、書き出した EPUB に対して走らせる。
+規格への適合は EPUBCheck で確かめる。見本の本は、電子書籍用も印刷用も、EPUBCheck 5.4.0 でエラーも警告も無い（`dotnet run -- check`）。
+EPUBCheck は別のパッケージから動かす（「EPUBCheck で確かめる」）。中核のパッケージには入れていない。
 
 ## 書誌（誰が何をしたか、どう並べるか）
 
@@ -212,6 +212,45 @@ if (EpubChecker.Check(epubFile).Write())
 - EPUBCheck の代わりではない。見ているのは、規格のうち、よく起き、原因がはっきり言えるものだけ。
   スタイルシートの中の参照、メディアタイプと中身の食い違い、アクセシビリティの情報などは見ない。
   書店に出す前には、EPUBCheck でも確かめる。
+
+## EPUBCheck で確かめる（EpubCheckRunner）
+
+書店は、受け取った本を EPUBCheck で確かめる。`SwiboStyle.Ssg.EpubCheck` パッケージは、その EPUBCheck を、ビルドの中で動かす。
+Java は要らない。
+
+```csharp
+using SwiboStyle.Ssg.EpubCheck;
+
+if (EpubCheckRunner.Check(epubFile).Write())
+{
+    throw new InvalidOperationException("EPUBCheck found errors in the book.");
+}
+```
+
+- EPUBCheck は Java で書かれている。これを IKVM で .NET のアセンブリにして、同じプロセスの中で呼ぶ。
+  Node.js を求めないのと同じ理由で、書く人の機械に Java を求めない。
+- 返すのは、ほかの検査と同じ `SiteDiagnostic`。識別子は EPUBCheck のもの（`RSC-005`・`PKG-006`）をそのまま使う。
+  書店から返ってきた報告と、同じ名前で突き合わせられる。場所は「本のファイル/中のパス(行,桁)」。
+- 誤りと警告だけを返す。`EpubCheckOptions.IncludeInfo` で、情報と使い方の指摘も返す。
+  `Locale` はメッセージの言語（`ja`）、`Profile` は EPUBCheck のプロファイル。
+- 動く EPUBCheck の版は、パッケージの版が決める（いまは 5.4.0）。`EpubCheckRunner.Version` で分かる。
+- 1 冊目は、スキーマの用意に数秒かかる。同じプロセスの 2 冊目からは、1 冊 0.1 秒に満たない。
+- EPUBCheck の中の XSLT の処理系は、自分のスキーマについての注意を標準エラーに書く。検査の間は、それを捨てる。
+
+別のパッケージにしている理由は 3 つある。
+
+- **大きい**。IKVM は Java のクラスライブラリを環境ごとに持つ。参照したプロジェクトの出力は、約 370MB 大きくなる
+  （ひとつの環境向けに発行すれば約 130MB）。
+- **Native AOT では動かない**。IKVM は実行のときにクラスを読み、コードを作る。発行は IL コンパイラーの中で止まる。
+  だから、求められたときに描くモジュールから届く所では、参照しない。`if (SsgApp.IsBuild)` の中か、本のプロジェクトで使う。
+- **ライセンスが違う**。IKVM が持つ OpenJDK のクラスライブラリは、GPLv2 にクラスパス例外を付けたもの。
+
+EPUBCheck と、それが使うライブラリは、このパッケージには入っていない。パッケージが持つのは、どの版を取るかを書いたファイル（POM）だけで、
+参照したプロジェクトがビルドのときに Maven Central から取得し、IKVM がアセンブリにする。2 度目からは、取得したものと作ったものを使い回す。
+通信できない所でビルドするなら、先に `~/.m2` を満たしておく。
+
+確かめたのは Linux（x64）だけ。Java で動かした EPUBCheck と、11 冊（うち 9 冊はわざと壊したもの）で、識別子・重さ・文面・場所がすべて一致した。
+固定レイアウトの本、音声や動画、辞書などのプロファイルは試していない。
 
 ## 印刷用の PDF（BookPdf）
 
@@ -420,4 +459,3 @@ dist/book-print.pdf: warning SSG302: The font 'Hand' is a Type 3 font (pages 1-3
 
 - 固定レイアウトの本、表紙のページの自動生成
 - スタイルシートの中の参照の検査
-- EPUBCheck をビルドに組み込むこと
