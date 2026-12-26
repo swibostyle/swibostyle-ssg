@@ -19,6 +19,15 @@ The `SwiboStyle.Ssg.TextImages` package depends on these as well.
 | [SkiaSharp](https://github.com/mono/SkiaSharp) (`SkiaSharp`, `SkiaSharp.HarfBuzz`, `SkiaSharp.NativeAssets.Linux.NoDependencies`), with [Skia](https://skia.org/) inside its native library | 4.159.0 | MIT (Skia: BSD-3-Clause) | Drawing characters as images |
 | [HarfBuzzSharp](https://github.com/mono/SkiaSharp) (`HarfBuzzSharp`, `HarfBuzzSharp.NativeAssets.Linux`), with [HarfBuzz](https://github.com/harfbuzz/harfbuzz) inside its native library | 15.0.0.100 | MIT (HarfBuzz: MIT, the "Old MIT" text) | Joining the code points of an emoji into one glyph |
 
+The `SwiboStyle.Ssg.EpubCheck` package depends on these as well. Only the IKVM packages are NuGet dependencies. EPUBCheck and the libraries it uses are not inside the package: a project that references it downloads them from Maven Central when it builds, and IKVM turns them into assemblies of that project's output.
+
+| Component | Version | License | Used for |
+| --- | --- | --- | --- |
+| [IKVM](https://github.com/ikvmnet/ikvm) (`IKVM` and the packages it brings), with the class library of OpenJDK 8 inside | 8.16.3 | MIT (the class library: GPL-2.0 with the Classpath exception) | Running Java code inside .NET |
+| [IKVM.Maven.Sdk](https://github.com/ikvmnet/ikvm-maven) | 1.12.2 | MIT | Resolving EPUBCheck and its dependencies from Maven Central when a project builds |
+| [EPUBCheck](https://github.com/w3c/epubcheck) (`org.w3c:epubcheck`) | 5.4.0 | BSD-3-Clause | Checking a book |
+| The libraries EPUBCheck depends on, about forty, as its `pom.xml` names them. Among them [Saxon-HE](https://www.saxonica.com/) 11.4 (MPL-2.0), [ICU4J](https://icu.unicode.org/) 77.1 (Unicode License), [Jing](https://github.com/relaxng/jing-trang) (BSD-3-Clause), Xerces, Guava, Jackson, Apache Commons and Apache HttpComponents (Apache-2.0) and the TwelveMonkeys image readers (BSD-3-Clause) | as EPUBCheck 5.4.0 pins them | Each its own; the `licenses` folder of an EPUBCheck release has the texts | Schemas, stylesheets, Unicode data and image formats inside EPUBCheck |
+
 The ranges in `src/SwiboStyle.Ssg.TextImages/EmojiData.cs` are made from `emoji-data.txt` of the Unicode Character Database 18.0.0, © Unicode, Inc., under the [Unicode License v3](https://www.unicode.org/license.txt).
 
 ## Used only to build and test

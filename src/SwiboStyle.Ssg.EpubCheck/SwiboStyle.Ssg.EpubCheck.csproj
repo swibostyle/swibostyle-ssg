@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>SwiboStyle.Ssg.EpubCheck</RootNamespace>
+    <PackageId>SwiboStyle.Ssg.EpubCheck</PackageId>
+    <Description>Runs EPUBCheck, the conformance checker stores use, on a book written with SwiboStyle.Ssg.Epub, inside the build and without a Java runtime. Uses IKVM. Experimental and unsupported.</Description>
+    <PackageTags>static-site-generator;epub;ebook;epubcheck</PackageTags>
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../SwiboStyle.Ssg/SwiboStyle.Ssg.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="IKVM" />
+    <PackageReference Include="IKVM.Maven.Sdk" />
+    <MavenReference Include="org.w3c:epubcheck" Version="5.4.0" />
+  </ItemGroup>
+</Project>

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using SwiboStyle.Ssg;
 using SwiboStyle.Ssg.Epub;
+using SwiboStyle.Ssg.EpubCheck;
 using SwiboStyle.Ssg.Lint;
 using SwiboStyle.Ssg.Markdown;
 using SwiboStyle.Ssg.Samples.Book;
@@ -27,6 +28,13 @@ var tools = new ConfigurationBuilder()
     .Build()
     .GetSection("Pdf")
     .Get<BookPdfTools>() ?? new BookPdfTools();
+// "check" also runs EPUBCheck, the checker stores use, on the written book.
+var conformance = args is ["check", ..];
+if (conformance)
+{
+    args = args[1..];
+}
+
 var makePdf = args is ["pdf", ..];
 if (makePdf)
 {
@@ -80,6 +88,11 @@ return await SitePreview.RunAsync(args, async () =>
     if (EpubChecker.Check(epubFile).Write())
     {
         throw new InvalidOperationException("The book that was written has errors; they are listed above.");
+    }
+
+    if (conformance && EpubCheckRunner.Check(epubFile).Write())
+    {
+        throw new InvalidOperationException("EPUBCheck found errors in the book; they are listed above.");
     }
 
     Console.WriteLine($"Wrote {files.Count} files to {epubFile}.");
