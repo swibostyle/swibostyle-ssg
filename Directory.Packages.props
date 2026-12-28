@@ -4,6 +4,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="HarfBuzzSharp.NativeAssets.Linux" Version="15.0.0.100" />
+    <PackageVersion Include="IKVM" Version="8.16.3" />
+    <PackageVersion Include="IKVM.Maven.Sdk" Version="1.12.2" />
     <PackageVersion Include="Markdig" Version="1.6.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Components.Web" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.16" />

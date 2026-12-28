@@ -15,6 +15,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/SwiboStyle.Ssg/SwiboStyle.Ssg.csproj" />
     <ProjectReference Include="../../src/SwiboStyle.Ssg.Epub/SwiboStyle.Ssg.Epub.csproj" />
+    <ProjectReference Include="../../src/SwiboStyle.Ssg.EpubCheck/SwiboStyle.Ssg.EpubCheck.csproj" />
   </ItemGroup>
   <!-- A book that references the package gets these targets from it; inside this repository they are imported by hand. -->
   <Import Project="../../src/SwiboStyle.Ssg/build/SwiboStyle.Ssg.Markdown.targets" />

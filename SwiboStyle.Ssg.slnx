@@ -3,6 +3,7 @@
     <Project Path="src/SwiboStyle.Ssg/SwiboStyle.Ssg.csproj" />
     <Project Path="src/SwiboStyle.Ssg.Cloudflare/SwiboStyle.Ssg.Cloudflare.csproj" />
     <Project Path="src/SwiboStyle.Ssg.Epub/SwiboStyle.Ssg.Epub.csproj" />
+    <Project Path="src/SwiboStyle.Ssg.EpubCheck/SwiboStyle.Ssg.EpubCheck.csproj" />
     <Project Path="src/SwiboStyle.Ssg.TextImages/SwiboStyle.Ssg.TextImages.csproj" />
   </Folder>
   <Folder Name="/tests/">

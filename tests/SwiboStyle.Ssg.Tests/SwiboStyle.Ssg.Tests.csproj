@@ -11,6 +11,7 @@
     <ProjectReference Include="../../src/SwiboStyle.Ssg/SwiboStyle.Ssg.csproj" />
     <ProjectReference Include="../../src/SwiboStyle.Ssg.Cloudflare/SwiboStyle.Ssg.Cloudflare.csproj" />
     <ProjectReference Include="../../src/SwiboStyle.Ssg.Epub/SwiboStyle.Ssg.Epub.csproj" />
+    <ProjectReference Include="../../src/SwiboStyle.Ssg.EpubCheck/SwiboStyle.Ssg.EpubCheck.csproj" />
     <ProjectReference Include="../../src/SwiboStyle.Ssg.TextImages/SwiboStyle.Ssg.TextImages.csproj" />
     <ProjectReference Include="../../site/SwiboStyle.Ssg.Docs.csproj" />
   </ItemGroup>

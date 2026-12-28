@@ -47,6 +47,7 @@ dotnet format SwiboStyle.Ssg.slnx --verify-no-changes
 | `src/SwiboStyle.Ssg.Cloudflare/` | Cloudflare Workers に載せるためのもの。転送とヘッダーのファイルの書き出しと、Worker のスクリプト |
 | `src/SwiboStyle.Ssg.Epub/` | サイトを EPUB 3 の本として書き出すもの |
 | `src/SwiboStyle.Ssg.TextImages/` | 本の中の絵文字などを、SkiaSharp で画像にするもの |
+| `src/SwiboStyle.Ssg.EpubCheck/` | 書き出した本を EPUBCheck で確かめるもの。IKVM を使い、Java は要らない |
 | `samples/book/` | 見本の本。EPUB に書き出す |
 | `tests/` | 中核のテスト |
 | `docs/` | 文書（Markdown） |
@@ -82,7 +83,8 @@ await site.GenerateAsync("dist");
 - `SwiboStyle.Ssg.Epub` パッケージの `site.WriteEpubAsync("book.epub", new EpubBook { ... })` は、同じ出力を EPUB 3 の本として書き出す。ページは XHTML のファイルになり、参照は書き換えられ、パッケージ文書と目次は読む順番から作られる。`samples/book/` が、この形で書いた本の見本。 `Authors` には名前だけを並べても、`new EpubCreator("…") { Role = "ill", FileAs = "…" }` と書いて役割と並べるときの読みを言っても良い。題名の読み（`TitleFileAs`）、手伝った人（`Contributors`）、シリーズ（`Series`）も言える。詳しくは [docs/design/book.md](docs/design/book.md)。
 - `SwiboStyle.Ssg.Lint` の `SourceLinter.CreateDefault().CheckMarkdown("Pages", options)` は、書き出す前に Markdown の原稿を見て、ルールが見つけたものを `ファイル(行,桁): warning 識別子: 文` の形で返す。段を飛ばした見出し、無いファイルへのリンク、誰も読まないメタデータのキーなど。ルールは小さなクラス（`ISourceRule`）なので、構成についても文章についても、プロジェクトが自分のものを足せる。原稿の側では `<!-- lint-disable-next-line 識別子 -->` で止められる。詳しくは [docs/design/lint.md](docs/design/lint.md)。
 - `SwiboStyle.Ssg.Epub` パッケージの `EpubChecker.Check("book.epub")` は、書き出した EPUB を、Java などの外の道具なしで確かめる。`mimetype`、コンテナー、パッケージ文書に必要なもの、ファイルとマニフェストの食い違い、ページの中の参照と `#` の先、マニフェストの properties を見る。返すのは、リンターと同じ `SiteDiagnostic`。EPUBCheck の代わりではない。
-- 同じパッケージの `BookPdf.WriteAsync("book-print.epub", "book-print.pdf")` は、印刷用の PDF を作る。機械にあるブラウザー（Chrome・Chromium・Edge）が、書き出した本を [Vivliostyle](https://vivliostyle.org/) のビューアーで開き、組んだものを印刷する。Node.js も npm も要らない。AGPL のビューアーは、このライブラリに含まれない。決まったひとつの版を公開元から一度だけ取り、ハッシュが合うときだけ使う。判型・余白・ノンブルは本のスタイルシートに従う。トンボと塗り足しは `BookPdfOptions` で指定する。ブラウザーがよくある場所に無いときは、`BookPdfTools.Browser` で指す。
+- `SwiboStyle.Ssg.EpubCheck` パッケージの `EpubCheckRunner.Check("book.epub")` は、書店が使う検査の道具 EPUBCheck 5.4.0 を、ビルドの中で、Java なしで動かす。見つけたものは、EPUBCheck の識別子（`RSC-005`）のまま `SiteDiagnostic` で返す。1 冊目は数秒、2 冊目からは 1 秒に満たない。このパッケージは IKVM を連れてくる。参照するプロジェクトは、ビルドのときに EPUBCheck を Maven Central から取得する。出力は約 370MB（ひとつの環境向けに発行すれば約 130MB）大きくなる。
+- `SwiboStyle.Ssg.Epub` パッケージの `BookPdf.WriteAsync("book-print.epub", "book-print.pdf")` は、印刷用の PDF を作る。機械にあるブラウザー（Chrome・Chromium・Edge）が、書き出した本を [Vivliostyle](https://vivliostyle.org/) のビューアーで開き、組んだものを印刷する。Node.js も npm も要らない。AGPL のビューアーは、このライブラリに含まれない。決まったひとつの版を公開元から一度だけ取り、ハッシュが合うときだけ使う。判型・余白・ノンブルは本のスタイルシートに従う。トンボと塗り足しは `BookPdfOptions` で指定する。ブラウザーがよくある場所に無いときは、`BookPdfTools.Browser` で指す。
 - PDF には、本の見出しのしおりが付く。ブラウザーが、組んだページの見出しから書く。要らないときは `Outline = false` にする。
 - `BookPdfPress.WriteAsync("book-print.pdf", "book-press.pdf")` は、印刷所が求めるファイルを作る。[Ghostscript](https://www.ghostscript.com/) を別のプログラムとして呼ぶ（AGPL。このライブラリには含まれない）。PDF/X-1a にし、残っている RGB を CMYK に（または全体をグレーに）変換し、フォントを輪郭にする。`BookPdfOptions.Colors` で決めた色は、そのまま通る。`gs` で動かせないときは、`BookPdfTools.Ghostscript` に動かし方を渡す（たとえば `["wsl", "gs"]`）。
 - ライブラリは、これらのために環境変数も設定ファイルも読まない。ブラウザーや Ghostscript の場所は機械ごとに違うので、その項目は `BookPdfTools` ひとつにまとめてある。本のプログラムが好きな所から読み、同じ値を両方の `Tools` に渡す。見本の本は、`Microsoft.Extensions.Configuration` で `appsettings.json`、コミットしない `appsettings.Local.json`、環境変数から束ねて読む（`configuration.GetSection("Pdf").Get<BookPdfTools>()`）。
@@ -116,7 +118,7 @@ site.MapCloudflareHeaders([new("/images/*", "Cache-Control", "public, max-age=86
 
 ## パッケージ
 
-NuGet パッケージを 4 つ、GitHub Packages（`https://nuget.pkg.github.com/swibostyle/index.json`）で配っています。描画の中核の `SwiboStyle.Ssg` と、`SwiboStyle.Ssg.Cloudflare`、`SwiboStyle.Ssg.Epub`、`SwiboStyle.Ssg.TextImages` です。版は共通です。GitHub Packages は、公開のパッケージを読むときにもトークンを求めます。 トークンが無いときは、0.13.1 以降の各[リリース](https://github.com/swibostyle/swibostyle-ssg/releases)に同じファイルが付いています。フォルダーに置いて、そのフォルダーをパッケージの取得元に指定してください。
+NuGet パッケージを 5 つ、GitHub Packages（`https://nuget.pkg.github.com/swibostyle/index.json`）で配っています。描画の中核の `SwiboStyle.Ssg` と、`SwiboStyle.Ssg.Cloudflare`、`SwiboStyle.Ssg.Epub`、`SwiboStyle.Ssg.TextImages`、`SwiboStyle.Ssg.EpubCheck` です。版は共通です。GitHub Packages は、公開のパッケージを読むときにもトークンを求めます。 トークンが無いときは、0.13.1 以降の各[リリース](https://github.com/swibostyle/swibostyle-ssg/releases)に同じファイルが付いています。フォルダーに置いて、そのフォルダーをパッケージの取得元に指定してください。
 
 `v` に `src/Directory.Build.props` の `Version` を続けた名前のタグ（例：`v0.10.0`）を push すると、その版が公開されます。1.0 より前の版は、いつでも互換性を壊すことがあります。
 
