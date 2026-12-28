@@ -39,6 +39,44 @@ public sealed class SkiaBookImagesTests
     }
 
     [Fact]
+    public void KeepsWithinTheMostPixelsWhenOneSideIsDownToOnePixel()
+    {
+        var images = new SkiaBookImages(new() { MaxPixels = 100 });
+
+        using var result = SKBitmap.Decode(images.Process(Png("/image/rule.png", 1, 1000)));
+
+        Assert.Equal((1, 100), (result.Width, result.Height));
+    }
+
+    [Fact]
+    public void ShowsAPhotographTheWayItsOrientationSays()
+    {
+        using var stored = new SKBitmap(40, 20);
+        using (var canvas = new SKCanvas(stored))
+        {
+            canvas.Clear(SKColors.Blue);
+            canvas.DrawRect(0, 0, 20, 20, new SKPaint { Color = SKColors.Red });
+        }
+
+        using var data = stored.Encode(SKEncodedImageFormat.Jpeg, 100);
+        var jpeg = data.ToArray();
+        byte[] turnedToTheRight =
+        [
+            0xFF, 0xE1, 0x00, 0x22, (byte)'E', (byte)'x', (byte)'i', (byte)'f', 0, 0,
+            (byte)'I', (byte)'I', 0x2A, 0, 8, 0, 0, 0,
+            1, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0,
+            0, 0, 0, 0,
+        ];
+        var images = new SkiaBookImages(new() { MaxSide = 20 });
+
+        using var result = SKBitmap.Decode(images.Process(new BookImageSource("/image/photo.jpg", "image/jpeg", [.. jpeg[..2], .. turnedToTheRight, .. jpeg[2..]])));
+
+        Assert.Equal((10, 20), (result.Width, result.Height));
+        Assert.True(result.GetPixel(5, 2) is { Red: > 200, Blue: < 60 });
+        Assert.True(result.GetPixel(5, 17) is { Blue: > 200, Red: < 60 });
+    }
+
+    [Fact]
     public void CutsTheEdgesOffImagesThatAPatternMatches()
     {
         var images = new SkiaBookImages(new() { Crops = [new("/image/page-*.png", 20, 30), new("/image/*", 1, 1)] });
