@@ -100,36 +100,34 @@ public sealed class SkiaTextImages : ITextImages, IDisposable
         var mark = Bounds(font, markGlyph);
         var baseline = size * (1 - Descent);
 
-        var apart = Apart(font, letterGlyph, markGlyph, composed.Right - mark.Right, baseline + composed.Top - mark.Top, baseline, size);
+        var (x, y) = ClearOf(font, letterGlyph, markGlyph, composed.Right - mark.Right, baseline + composed.Top - mark.Top, baseline, size);
 
         using var surface = Surface(size, size);
         using var paint = Paint();
-        DrawGlyph(surface.Canvas, font, letterGlyph, apart.Letter.X, apart.Letter.Y, paint);
-        DrawGlyph(surface.Canvas, font, markGlyph, apart.Mark.X, apart.Mark.Y, paint);
+        DrawGlyph(surface.Canvas, font, letterGlyph, 0, baseline, paint);
+        DrawGlyph(surface.Canvas, font, markGlyph, x, y, paint);
         return Encode(surface);
     }
 
     /// <summary>
-    /// Gives where to draw the letter and the mark so that they do not touch: where they are when they are clear of each other there,
-    /// or else with the mark moved up and to the right by the least that clears it. The mark moves as far as the image allows,
-    /// and the letter gives way down and to the left for the rest. When nothing clears it, they go as far apart as the image allows.
+    /// Gives where to draw the mark so that it does not touch the letter: the given place when it is clear of the letter there,
+    /// or else the nearest place up and to the right, inside the image, where it is. When there is no such place, the mark goes
+    /// as far as the image allows. The letter stays where it is, so that a line of such images keeps its baseline.
     /// </summary>
-    private static (SKPoint Letter, SKPoint Mark) Apart(SKFont font, ushort letterGlyph, ushort markGlyph, float x, float y, float baseline, int size)
+    private static (float X, float Y) ClearOf(SKFont font, ushort letterGlyph, ushort markGlyph, float x, float y, float baseline, int size)
     {
         using var letter = font.GetGlyphPath(letterGlyph);
         using var mark = font.GetGlyphPath(markGlyph);
         if (letter is null || mark is null)
         {
-            return (new(0, baseline), new(x, y));
+            return (x, y);
         }
 
         letter.Transform(SKMatrix.CreateTranslation(0, baseline));
-        var (ink, markInk) = (letter.TightBounds, mark.TightBounds);
+        var markInk = mark.TightBounds;
         var step = size / 64f;
-        var markRight = Steps((size - (x + markInk.Right)) / step);
-        var markUp = Steps((y + markInk.Top) / step);
-        var right = markRight + Steps(ink.Left / step);
-        var up = markUp + Steps((size - ink.Bottom) / step);
+        var right = Steps((size - (x + markInk.Right)) / step);
+        var up = Steps((y + markInk.Top) / step);
 
         // The letter is taken one step wider all round, so that what clears it is also seen apart from it.
         using var outline = new SKPaint { Style = SKPaintStyle.StrokeAndFill, StrokeWidth = step * 2 };
@@ -156,10 +154,7 @@ public sealed class SkiaTextImages : ITextImages, IDisposable
         }
 
         var (byRight, byUp) = nearest ?? (right, up);
-        var (markByRight, markByUp) = (Math.Min(byRight, markRight), Math.Min(byUp, markUp));
-        return (
-            new((markByRight - byRight) * step, baseline + ((byUp - markByUp) * step)),
-            new(x + (markByRight * step), y - (markByUp * step)));
+        return (x + (byRight * step), y - (byUp * step));
 
         static int Steps(float room) => (int)Math.Max(0, Math.Floor(room));
     }

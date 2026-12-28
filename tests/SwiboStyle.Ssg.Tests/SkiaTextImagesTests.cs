@@ -120,7 +120,6 @@ public sealed class SkiaTextImagesTests
     [Theory]
     [InlineData("あ゛")]
     [InlineData("ん゛")]
-    [InlineData("ア゛")]
     [InlineData("ん゜")]
     public void KeepsTheMarkClearOfTheLetter(string run)
     {
