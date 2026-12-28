@@ -21,6 +21,7 @@ public sealed class SkiaTextImagesTests
     [InlineData("🏴\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F!", new[] { "🏴\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F" })]
     [InlineData("あ゛え\u3099ア゜漢゛", new[] { "あ゛", "え\u3099", "ア゜", "漢゛" })]
     [InlineData("か゛か\u3099は゜が゛ a゛ ゛", new[] { "が゛" })]
+    [InlineData("えっ！゛ なに？゛ !゛", new[] { "！゛", "？゛" })]
     public void FindsEmojiAndKanaWithAVoicedMarkThatHasNoCodePoint(string text, string[] expected)
     {
         using var images = new SkiaTextImages(Options);
@@ -38,6 +39,15 @@ public sealed class SkiaTextImagesTests
         Assert.Equal([new(2, 2)], emojiOnly.Find("あ゛😀"));
         Assert.Equal([new(0, 2)], textOnly.Find("あ゛😀"));
         Assert.Equal([new(2, 2)], combiningOnly.Find("あ゛あ\u3099"));
+    }
+
+    [Fact]
+    public void DrawsASpacingMarkOntoAKanaWithAVoicedFormOnlyWhenAsked()
+    {
+        using var images = new SkiaTextImages(Options with { SpacingMarksOnVoicedKana = true });
+        const string Text = "う゛か\u3099は゜あ゛";
+
+        Assert.Equal(["う゛", "は゜", "あ゛"], images.Find(Text).Select(run => Text.Substring(run.Start, run.Length)));
     }
 
     [Fact]
@@ -105,6 +115,68 @@ public sealed class SkiaTextImagesTests
         Assert.Contains("'🎉' (U+1F389)", emoji.Message, StringComparison.Ordinal);
         Assert.Contains("U+3048", letter.Message, StringComparison.Ordinal);
         Assert.Contains("cannot be read as a font", file.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("あ゛")]
+    [InlineData("ん゛")]
+    [InlineData("ん゜")]
+    public void KeepsTheMarkClearOfTheLetter(string run)
+    {
+        using var images = new SkiaTextImages(Options);
+        using var typeface = SKTypeface.FromFile(Options.TextFont);
+        using var font = new SKFont(typeface, Options.PixelsPerEm);
+
+        using var drawn = SKBitmap.Decode(images.Draw(run).Png);
+
+        Assert.Equal(Strokes(Alone(font, run[0])) + Strokes(Alone(font, run[1])), Strokes(drawn));
+    }
+
+    private static SKBitmap Alone(SKFont font, char character)
+    {
+        var bitmap = new SKBitmap((int)font.Size * 3, (int)font.Size * 3, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+        using var canvas = new SKCanvas(bitmap);
+        using var paint = new SKPaint { IsAntialias = true, Color = SKColors.Black };
+        using var path = font.GetGlyphPath(font.GetGlyph(character));
+        canvas.Clear(SKColors.Transparent);
+        canvas.Translate(font.Size, font.Size * 2);
+        canvas.DrawPath(path, paint);
+        return bitmap;
+    }
+
+    /// <summary>Counts the separate shapes of ink in an image.</summary>
+    private static int Strokes(SKBitmap bitmap)
+    {
+        var seen = new bool[bitmap.Width, bitmap.Height];
+        var count = 0;
+        for (var y = 0; y < bitmap.Height; y++)
+        {
+            for (var x = 0; x < bitmap.Width; x++)
+            {
+                if (seen[x, y] || bitmap.GetPixel(x, y).Alpha < 128)
+                {
+                    continue;
+                }
+
+                count++;
+                var open = new Stack<(int X, int Y)>([(x, y)]);
+                while (open.TryPop(out var at))
+                {
+                    if (at.X < 0 || at.Y < 0 || at.X >= bitmap.Width || at.Y >= bitmap.Height || seen[at.X, at.Y] || bitmap.GetPixel(at.X, at.Y).Alpha < 128)
+                    {
+                        continue;
+                    }
+
+                    seen[at.X, at.Y] = true;
+                    open.Push((at.X + 1, at.Y));
+                    open.Push((at.X - 1, at.Y));
+                    open.Push((at.X, at.Y + 1));
+                    open.Push((at.X, at.Y - 1));
+                }
+            }
+        }
+
+        return count;
     }
 
     private static IEnumerable<SKColor> Pixels(SKBitmap bitmap)

@@ -68,6 +68,11 @@ internal static class XhtmlDocument
             }
         }
 
+        foreach (var block in root.Descendants(Xhtml + "pre"))
+        {
+            EndWithoutALineBreak(block);
+        }
+
         textImages?.Replace(root, imageFile => EpubPaths.Relative(bookFile, imageFile));
 
         var properties = new List<string>();
@@ -78,6 +83,15 @@ internal static class XhtmlDocument
         var text = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE html>\n");
         text.Append(root.ToString(SaveOptions.DisableFormatting)).Append('\n');
         return new Converted(new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(text.ToString()), properties);
+    }
+
+    /// <summary>Takes the line break off the end of preformatted text. A browser shows none there, but a layout in pages can count it as one more line.</summary>
+    private static void EndWithoutALineBreak(XElement block)
+    {
+        if (block.DescendantNodes().LastOrDefault() is XText { Value: [.., '\n'] } last)
+        {
+            last.Value = last.Value[..^(last.Value.EndsWith("\r\n", StringComparison.Ordinal) ? 2 : 1)];
+        }
     }
 
     private static XDocument Parse(string html, string file)

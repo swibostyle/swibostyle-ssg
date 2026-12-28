@@ -10,7 +10,8 @@ public sealed record SkiaTextImageOptions
 
     /// <summary>
     /// The font file of the body text, which kana with a voiced mark are drawn with (<c>あ゛</c>, where no single
-    /// code point stands for the pair). Such pairs are left as text when omitted.
+    /// code point stands for the pair). A mark after a kanji, or after a full-width <c>！</c> or <c>？</c>, is drawn the same way.
+    /// Such pairs are left as text when omitted.
     /// </summary>
     public string? TextFont { get; init; }
 
@@ -19,6 +20,14 @@ public sealed record SkiaTextImageOptions
     /// letter before it, as the combining marks (U+3099, U+309A) are.
     /// </summary>
     public bool SpacingVoicedMarks { get; init; } = true;
+
+    /// <summary>
+    /// Whether a voiced mark typed as a character of its own is also drawn onto a kana that has a voiced form of its own
+    /// (<c>う゛</c>, which could be typed as <c>ゔ</c>). Off, such a pair stays text and the mark shows apart from the letter;
+    /// on, it looks the same as the pairs around it that are drawn. The combining marks are never drawn onto such a kana,
+    /// because a reading system already shows them as the single form.
+    /// </summary>
+    public bool SpacingMarksOnVoicedKana { get; init; }
 
     /// <summary>The height in pixels that one em of text is drawn at.</summary>
     public int PixelsPerEm { get; init; } = 128;

@@ -34,7 +34,7 @@ public sealed class SkiaTextImages : ITextImages, IDisposable
     public IReadOnlyList<TextImageRun> Find(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        return TextRuns.Find(text, emoji: _emoji is not null, voicedMarks: _text is not null, _options.SpacingVoicedMarks);
+        return TextRuns.Find(text, emoji: _emoji is not null, voicedMarks: _text is not null, _options.SpacingVoicedMarks, _options.SpacingMarksOnVoicedKana);
     }
 
     /// <inheritdoc />
@@ -100,11 +100,63 @@ public sealed class SkiaTextImages : ITextImages, IDisposable
         var mark = Bounds(font, markGlyph);
         var baseline = size * (1 - Descent);
 
+        var (x, y) = ClearOf(font, letterGlyph, markGlyph, composed.Right - mark.Right, baseline + composed.Top - mark.Top, baseline, size);
+
         using var surface = Surface(size, size);
         using var paint = Paint();
         DrawGlyph(surface.Canvas, font, letterGlyph, 0, baseline, paint);
-        DrawGlyph(surface.Canvas, font, markGlyph, composed.Right - mark.Right, baseline + composed.Top - mark.Top, paint);
+        DrawGlyph(surface.Canvas, font, markGlyph, x, y, paint);
         return Encode(surface);
+    }
+
+    /// <summary>
+    /// Gives where to draw the mark so that it does not touch the letter: the given place when it is clear of the letter there,
+    /// or else the nearest place up and to the right, inside the image, where it is. When there is no such place, the mark goes
+    /// as far as the image allows. The letter stays where it is, so that a line of such images keeps its baseline.
+    /// </summary>
+    private static (float X, float Y) ClearOf(SKFont font, ushort letterGlyph, ushort markGlyph, float x, float y, float baseline, int size)
+    {
+        using var letter = font.GetGlyphPath(letterGlyph);
+        using var mark = font.GetGlyphPath(markGlyph);
+        if (letter is null || mark is null)
+        {
+            return (x, y);
+        }
+
+        letter.Transform(SKMatrix.CreateTranslation(0, baseline));
+        var markInk = mark.TightBounds;
+        var step = size / 64f;
+        var right = Steps((size - (x + markInk.Right)) / step);
+        var up = Steps((y + markInk.Top) / step);
+
+        // The letter is taken one step wider all round, so that what clears it is also seen apart from it.
+        using var outline = new SKPaint { Style = SKPaintStyle.StrokeAndFill, StrokeWidth = step * 2 };
+        using var around = outline.GetFillPath(letter) ?? new SKPath(letter);
+
+        (int Right, int Up)? nearest = null;
+        for (var moveRight = 0; moveRight <= right; moveRight++)
+        {
+            for (var moveUp = 0; moveUp <= up; moveUp++)
+            {
+                if (nearest is { } found && (moveRight * moveRight) + (moveUp * moveUp) >= (found.Right * found.Right) + (found.Up * found.Up))
+                {
+                    continue;
+                }
+
+                using var placed = new SKPath(mark);
+                placed.Transform(SKMatrix.CreateTranslation(x + (moveRight * step), y - (moveUp * step)));
+                using var shared = placed.Op(around, SKPathOp.Intersect);
+                if (shared is null || shared.IsEmpty)
+                {
+                    nearest = (moveRight, moveUp);
+                }
+            }
+        }
+
+        var (byRight, byUp) = nearest ?? (right, up);
+        return (x + (byRight * step), y - (byUp * step));
+
+        static int Steps(float room) => (int)Math.Max(0, Math.Floor(room));
     }
 
     private static ushort Glyph(SKFont font, int codePoint, string run)

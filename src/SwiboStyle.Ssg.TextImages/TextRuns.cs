@@ -20,7 +20,8 @@ internal static class TextRuns
     /// <param name="emoji">Whether emoji are looked for.</param>
     /// <param name="voicedMarks">Whether kana with a voiced mark are looked for.</param>
     /// <param name="spacingMarks">Whether a mark typed as a character of its own (<c>゛</c>, <c>゜</c>) counts, besides the combining ones.</param>
-    public static IReadOnlyList<TextImageRun> Find(string text, bool emoji, bool voicedMarks, bool spacingMarks)
+    /// <param name="spacingMarksOnVoicedKana">Whether such a mark also counts after a kana that has a voiced form of its own (<c>う゛</c>).</param>
+    public static IReadOnlyList<TextImageRun> Find(string text, bool emoji, bool voicedMarks, bool spacingMarks, bool spacingMarksOnVoicedKana = false)
     {
         List<TextImageRun>? runs = null;
         var index = 0;
@@ -29,7 +30,7 @@ internal static class TextRuns
             var length = emoji ? EmojiAt(text, index) : 0;
             if (length == 0 && voicedMarks)
             {
-                length = VoicedAt(text, index, spacingMarks);
+                length = VoicedAt(text, index, spacingMarks, spacingMarksOnVoicedKana);
             }
 
             if (length > 0)
@@ -61,7 +62,7 @@ internal static class TextRuns
         return mark is >= '\u3099' and <= '\u309C';
     }
 
-    private static int VoicedAt(string text, int index, bool spacingMarks)
+    private static int VoicedAt(string text, int index, bool spacingMarks, bool spacingMarksOnVoicedKana)
     {
         if (!Rune.TryGetRuneAt(text, index, out var letter) || !IsLetter(letter.Value))
         {
@@ -84,15 +85,22 @@ internal static class TextRuns
             _ => null,
         };
 
-        return known is null || (letter.IsBmp && known.Contains((char)letter.Value, StringComparison.Ordinal))
-            ? 0
-            : letter.Utf16SequenceLength + 1;
+        if (known is null)
+        {
+            return 0;
+        }
+
+        var typedApart = mark is '\u309B' or '\u309C';
+        var hasSingleForm = letter.IsBmp && known.Contains((char)letter.Value, StringComparison.Ordinal);
+        return hasSingleForm && !(typedApart && spacingMarksOnVoicedKana) ? 0 : letter.Utf16SequenceLength + 1;
     }
 
-    /// <summary>Hiragana, katakana and ideographs: the letters a voiced mark is put on for effect.</summary>
+    /// <summary>
+    /// Hiragana, katakana, ideographs, and the full-width exclamation and question marks: what a voiced mark is put on for effect.
+    /// </summary>
     private static bool IsLetter(int value)
         => value is (>= 0x3041 and <= 0x3096) or (>= 0x30A1 and <= 0x30FA) or (>= 0x31F0 and <= 0x31FF)
-            or 0x3005 or (>= 0x3400 and <= 0x4DBF) or (>= 0x4E00 and <= 0x9FFF);
+            or 0x3005 or (>= 0x3400 and <= 0x4DBF) or (>= 0x4E00 and <= 0x9FFF) or 0xFF01 or 0xFF1F;
 
     /// <summary>The length of the emoji sequence that starts at <paramref name="index"/>, or 0.</summary>
     private static int EmojiAt(string text, int index)

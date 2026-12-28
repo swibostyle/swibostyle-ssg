@@ -51,6 +51,25 @@ public sealed record EpubBook
     /// </summary>
     public string? PrimaryWritingMode { get; init; }
 
+    /// <summary>How reading systems are asked to lay the book out. Nothing is written when omitted.</summary>
+    public EpubRendition? Rendition { get; init; }
+
+    /// <summary>
+    /// More statements for the metadata of the package, written after the ones made from the other properties,
+    /// such as what a store or a reading system asks for. A property with a prefix needs the prefix in <see cref="Prefixes"/>,
+    /// unless it is one EPUB reserves (<c>a11y</c>, <c>dcterms</c>, <c>marc</c>, <c>media</c>, <c>onix</c>, <c>rendition</c>, <c>schema</c>, <c>xsd</c>).
+    /// </summary>
+    public IReadOnlyList<EpubMeta> Meta { get; init; } = [];
+
+    /// <summary>The prefixes that properties in <see cref="Meta"/> and in the reading order use, with the address each stands for.</summary>
+    public IReadOnlyDictionary<string, string> Prefixes { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>
+    /// Changes the images of the book on their way in, such as scaling them down to what stores accept.
+    /// Images are put in as they are when omitted.
+    /// </summary>
+    public IBookImages? Images { get; init; }
+
     /// <summary>The site path of the cover image, such as <c>/image/cover.png</c>. The book has no cover image when omitted.</summary>
     public string? CoverImage { get; init; }
 

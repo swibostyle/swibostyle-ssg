@@ -248,6 +248,84 @@ public sealed class EpubWriterTests : IDisposable
         Assert.Equal('*', image.ReadByte());
     }
 
+    [Fact]
+    public async Task WritesTheLayoutAndMoreMetadataWhenTheBookGivesThem()
+    {
+        await using var site = SampleSite();
+        var book = Book with
+        {
+            Rendition = new() { Layout = "reflowable", Spread = "auto" },
+            Prefixes = new Dictionary<string, string> { ["ebpaj"] = "http://www.ebpaj.jp/" },
+            Meta = [EpubMeta.Property("ebpaj:guide-version", "1.1.3"), EpubMeta.Named("original-resolution", "1600x2400"), EpubMeta.Property("schema:accessMode", "textual")],
+        };
+
+        await site.WriteEpubAsync(EpubFile, book);
+
+        using var archive = ZipFile.OpenRead(EpubFile);
+        var package = Read(archive, "item/package.opf");
+        Assert.Contains(" prefix=\"ebpaj: http://www.ebpaj.jp/\"", package, StringComparison.Ordinal);
+        Assert.Contains("<meta property=\"rendition:layout\">reflowable</meta>", package, StringComparison.Ordinal);
+        Assert.Contains("<meta property=\"rendition:spread\">auto</meta>", package, StringComparison.Ordinal);
+        Assert.DoesNotContain("rendition:orientation", package, StringComparison.Ordinal);
+        Assert.Contains("<meta property=\"ebpaj:guide-version\">1.1.3</meta>", package, StringComparison.Ordinal);
+        Assert.Contains("<meta property=\"schema:accessMode\">textual</meta>", package, StringComparison.Ordinal);
+        Assert.Contains("<meta name=\"original-resolution\" content=\"1600x2400\" />", package, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RefusesMetadataThatAReadingSystemCouldNotRead()
+    {
+        await using var site = SampleSite();
+
+        var layout = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => site.WriteEpubAsync(EpubFile, Book with { Rendition = new() { Layout = "fixed" } }));
+        var prefix = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => site.WriteEpubAsync(EpubFile, Book with { Meta = [EpubMeta.Property("ebpaj:guide-version", "1.1.3")] }));
+
+        Assert.Contains("reflowable, pre-paginated", layout.Message, StringComparison.Ordinal);
+        Assert.Contains("the prefix 'ebpaj'", prefix.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PassesImagesThroughWhatTheBookSetsForThem()
+    {
+        await using var site = SampleSite();
+        var images = new Recolor();
+
+        await site.WriteEpubAsync(EpubFile, Book with { Images = images });
+
+        using var archive = ZipFile.OpenRead(EpubFile);
+        Assert.Equal(["/image/cover.png image/png"], images.Seen);
+        using var stream = archive.GetEntry("item/image/cover.png")!.Open();
+        using var memory = new MemoryStream();
+        stream.CopyTo(memory);
+        Assert.Equal([1, 2, 3], memory.ToArray());
+    }
+
+    [Fact]
+    public async Task EndsPreformattedTextWithoutALineBreak()
+    {
+        await using var site = StaticSite.CreateBuilder().Build();
+        site.Map("/", _ => "<html><head><title>Code</title></head><body><pre><code>one\ntwo\n</code></pre><pre>three\n<b>four</b></pre></body></html>");
+
+        await site.WriteEpubAsync(EpubFile, Book with { Spine = [] });
+
+        using var archive = ZipFile.OpenRead(EpubFile);
+        var page = Read(archive, "item/index.xhtml");
+        Assert.Contains("<pre><code>one\ntwo</code></pre><pre>three\n<b>four</b></pre>", page, StringComparison.Ordinal);
+    }
+
+    private sealed class Recolor : IBookImages
+    {
+        public List<string> Seen { get; } = [];
+
+        public byte[]? Process(BookImageSource image)
+        {
+            Seen.Add($"{image.Path} {image.MediaType}");
+            return [1, 2, 3];
+        }
+    }
+
     private string EpubFile => Path.Combine(_directory, "book.epub");
 
     private static StaticSite SampleSite()
