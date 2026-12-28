@@ -13,6 +13,7 @@ public static class EpubWriter
     private static readonly XNamespace Dc = "http://purl.org/dc/elements/1.1/";
     private static readonly XNamespace Container = "urn:oasis:names:tc:opendocument:xmlns:container";
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
+    private static readonly HashSet<string> ReservedPrefixes = new(StringComparer.Ordinal) { "a11y", "dcterms", "marc", "media", "onix", "rendition", "schema", "xsd" };
 
     private static readonly Dictionary<string, string> MediaTypes = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -111,7 +112,13 @@ public static class EpubWriter
             }
             else
             {
-                items.Add(new Item(bookFile, mediaType, File.ReadAllBytes(source), [], IsPage: false));
+                var content = File.ReadAllBytes(source);
+                if (book.Images is { } images && mediaType.StartsWith("image/", StringComparison.Ordinal))
+                {
+                    content = images.Process(new BookImageSource("/" + file, mediaType, content)) ?? content;
+                }
+
+                items.Add(new Item(bookFile, mediaType, content, [], IsPage: false));
             }
         }
 
@@ -218,14 +225,20 @@ public static class EpubWriter
                 book.Series.Position is { } position ? ("group-position", null, position.ToString(System.Globalization.CultureInfo.InvariantCulture)) : null,
                 FileAs(book.Series.FileAs)),
             new XElement(Opf + "meta", new XAttribute("property", "dcterms:modified"), modified.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture)),
+            Rendition("layout", book.Rendition?.Layout, "reflowable", "pre-paginated"),
+            Rendition("orientation", book.Rendition?.Orientation, "auto", "landscape", "portrait"),
+            Rendition("spread", book.Rendition?.Spread, "auto", "none", "landscape", "both"),
+            book.Meta.Where(meta => !meta.IsLegacy).Select(meta => new XElement(Opf + "meta", new XAttribute("property", Declared(meta.Name, book)), meta.Value)),
             cover is null ? null : new XElement(Opf + "meta", new XAttribute("name", "cover"), new XAttribute("content", cover.Id)),
-            book.PrimaryWritingMode is null ? null : new XElement(Opf + "meta", new XAttribute("name", "primary-writing-mode"), new XAttribute("content", book.PrimaryWritingMode)));
+            book.PrimaryWritingMode is null ? null : new XElement(Opf + "meta", new XAttribute("name", "primary-writing-mode"), new XAttribute("content", book.PrimaryWritingMode)),
+            book.Meta.Where(meta => meta.IsLegacy).Select(meta => new XElement(Opf + "meta", new XAttribute("name", meta.Name), new XAttribute("content", meta.Value))));
 
         return new XElement(
             Opf + "package",
             new XAttribute("version", "3.0"),
             new XAttribute("unique-identifier", "book-id"),
             new XAttribute(XNamespace.Xml + "lang", book.Language),
+            book.Prefixes.Count == 0 ? null : new XAttribute("prefix", string.Join(' ', book.Prefixes.Select(Prefix))),
             metadata,
             new XElement(
                 Opf + "manifest",
@@ -249,6 +262,35 @@ public static class EpubWriter
                     entry.Listed is { Linear: false } ? new XAttribute("linear", "no") : null,
                     entry.Listed?.Properties is { Length: > 0 } properties ? new XAttribute("properties", properties) : null))));
     }
+
+    private static XElement? Rendition(string property, string? value, params string[] allowed)
+        => value is null
+            ? null
+            : allowed.Contains(value, StringComparer.Ordinal)
+                ? new XElement(Opf + "meta", new XAttribute("property", "rendition:" + property), value)
+                : throw new InvalidOperationException($"'{value}' is not a value of rendition:{property}. It is one of: {string.Join(", ", allowed)}.");
+
+    private static string Prefix(KeyValuePair<string, string> prefix)
+        => IsName(prefix.Key) && prefix.Value.Length > 0 && !prefix.Value.Any(char.IsWhiteSpace)
+            ? $"{prefix.Key}: {prefix.Value}"
+            : throw new InvalidOperationException($"'{prefix.Key}: {prefix.Value}' is not a prefix and the address it stands for.");
+
+    private static string Declared(string property, EpubBook book)
+    {
+        var colon = property.IndexOf(':', StringComparison.Ordinal);
+        if (colon < 0)
+        {
+            return IsName(property) ? property : throw new InvalidOperationException($"'{property}' is not the name of a property.");
+        }
+
+        var prefix = property[..colon];
+        return IsName(prefix) && IsName(property[(colon + 1)..]) && (ReservedPrefixes.Contains(prefix) || book.Prefixes.ContainsKey(prefix))
+            ? property
+            : throw new InvalidOperationException($"The property '{property}' uses the prefix '{prefix}', which is not in the Prefixes of the book.");
+    }
+
+    private static bool IsName(string value)
+        => value.Length > 0 && value.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_' or '.');
 
     private static IEnumerable<XElement> Credit(string element, EpubCreator creator, int index)
     {

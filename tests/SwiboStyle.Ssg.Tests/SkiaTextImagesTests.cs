@@ -21,6 +21,7 @@ public sealed class SkiaTextImagesTests
     [InlineData("🏴\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F!", new[] { "🏴\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F" })]
     [InlineData("あ゛え\u3099ア゜漢゛", new[] { "あ゛", "え\u3099", "ア゜", "漢゛" })]
     [InlineData("か゛か\u3099は゜が゛ a゛ ゛", new[] { "が゛" })]
+    [InlineData("えっ！゛ なに？゛ !゛", new[] { "！゛", "？゛" })]
     public void FindsEmojiAndKanaWithAVoicedMarkThatHasNoCodePoint(string text, string[] expected)
     {
         using var images = new SkiaTextImages(Options);
@@ -38,6 +39,15 @@ public sealed class SkiaTextImagesTests
         Assert.Equal([new(2, 2)], emojiOnly.Find("あ゛😀"));
         Assert.Equal([new(0, 2)], textOnly.Find("あ゛😀"));
         Assert.Equal([new(2, 2)], combiningOnly.Find("あ゛あ\u3099"));
+    }
+
+    [Fact]
+    public void DrawsASpacingMarkOntoAKanaWithAVoicedFormOnlyWhenAsked()
+    {
+        using var images = new SkiaTextImages(Options with { SpacingMarksOnVoicedKana = true });
+        const string Text = "う゛か\u3099は゜あ゛";
+
+        Assert.Equal(["う゛", "は゜", "あ゛"], images.Find(Text).Select(run => Text.Substring(run.Start, run.Length)));
     }
 
     [Fact]

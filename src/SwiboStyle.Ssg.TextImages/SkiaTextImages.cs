@@ -34,7 +34,7 @@ public sealed class SkiaTextImages : ITextImages, IDisposable
     public IReadOnlyList<TextImageRun> Find(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        return TextRuns.Find(text, emoji: _emoji is not null, voicedMarks: _text is not null, _options.SpacingVoicedMarks);
+        return TextRuns.Find(text, emoji: _emoji is not null, voicedMarks: _text is not null, _options.SpacingVoicedMarks, _options.SpacingMarksOnVoicedKana);
     }
 
     /// <inheritdoc />
