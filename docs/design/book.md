@@ -223,8 +223,8 @@ await using var site = builder.Build();
 ## 確かめ方
 
 テストは、ZIP の並び、パッケージ文書と目次の中身、参照の書き換え、止めるべき入力を見る。
-規格への適合は EPUBCheck で確かめる。見本の本は、電子書籍用も印刷用も、EPUBCheck 5.4.0 でエラーも警告も無い（`dotnet run -- check`）。
-EPUBCheck は別のリポジトリのパッケージから動かす（「EPUBCheck で確かめる」）。
+規格への適合は EPUBCheck で確かめる。見本の本は、電子書籍用も印刷用も、EPUBCheck 5.4.0 でエラーも警告も無かった。
+EPUBCheck は別のリポジトリのパッケージから動かす（「EPUBCheck で確かめる」）。見本の本は、それを参照していない。
 
 ## 書誌（誰が何をしたか、どう並べるか）
 
