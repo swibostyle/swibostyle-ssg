@@ -21,8 +21,14 @@ public sealed record SiteDiagnostic(string Id, DiagnosticSeverity Severity, stri
     public int? Column { get; init; }
 
     /// <summary>
+    /// The standards and guides the finding bears on, each as a short name such as <c>WCAG 1.1.1</c>. They say why
+    /// the rule exists; a book without findings is not thereby shown to conform to any of them.
+    /// </summary>
+    public IReadOnlyList<string> References { get; init; } = [];
+
+    /// <summary>
     /// The finding on one line, in the form compilers print (<c>file(line,column): warning ID: message</c>),
-    /// which editors and build servers know how to read.
+    /// which editors and build servers know how to read. <see cref="References"/> follow the message in parentheses.
     /// </summary>
     public override string ToString()
     {
@@ -39,6 +45,7 @@ public sealed record SiteDiagnostic(string Id, DiagnosticSeverity Severity, stri
             DiagnosticSeverity.Warning => "warning",
             _ => "info",
         };
-        return $"{(place.Length == 0 ? "" : place + ": ")}{severity} {Id}: {Message}";
+        var references = References.Count == 0 ? "" : $" ({string.Join("; ", References)})";
+        return $"{(place.Length == 0 ? "" : place + ": ")}{severity} {Id}: {Message}{references}";
     }
 }

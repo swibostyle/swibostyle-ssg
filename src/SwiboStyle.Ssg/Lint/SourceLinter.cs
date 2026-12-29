@@ -30,6 +30,14 @@ public sealed class SourceLinter
             .Add(new LinkTargets(), DiagnosticSeverity.Error)
             .Add(new FrontMatterKeys());
 
+    /// <summary>
+    /// Adds the rules about accessibility, whose identifiers start with <c>SSGA</c>: what a reader who listens to
+    /// the book, or reads it enlarged, would miss.
+    /// </summary>
+    /// <param name="severity">How much their findings matter.</param>
+    public SourceLinter AddAccessibility(DiagnosticSeverity severity = DiagnosticSeverity.Warning)
+        => Add(new ImageAlternativeText(), severity);
+
     /// <summary>Adds a rule, or replaces the rule with the same identifier.</summary>
     /// <param name="rule">The rule.</param>
     /// <param name="severity">How much its findings matter.</param>
@@ -112,7 +120,7 @@ public sealed class SourceLinter
         foreach (var (rule, severity) in _rules)
         {
             var id = rule.Id;
-            rule.Check(document, new SourceReport(document, id, severity, found, line => IsOff(switches, id, line)));
+            rule.Check(document, new SourceReport(document, id, severity, found, line => IsOff(switches, id, line), rule.References ?? []));
         }
 
         return [.. found

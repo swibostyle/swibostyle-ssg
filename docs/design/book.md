@@ -194,6 +194,34 @@ new EpubBook
   書いていない接頭辞を使うと、ビルドを止める。EPUBCheck が誤りにするものを、先に止めるためである。
 - どの項目を書くべきかは、ここでは決めない。届け先の決まりに従う。
 
+## 読みやすさについて本が言うこと（EpubAccessibility）
+
+書店や図書館は、本が自分について言うこと（アクセシビリティのメタデータ）を読者に見せる。何も書いていない本は「不明」になる。
+
+```csharp
+Accessibility = new()
+{
+    AccessModesSufficient = [["textual"]],
+    Features = ["alternativeText", "readingOrder", "rubyAnnotations"],
+    Hazards = ["none"],
+    Summary = "本文はすべてテキストで、画像には代替テキストがあります。",
+},
+```
+
+- `EpubBook.Accessibility` を渡すと、`schema:accessMode`・`accessModeSufficient`・`accessibilityFeature`・`accessibilityHazard`・
+  `accessibilitySummary` を書く。渡さなければ、何も書かない。値は Schema.org の語彙の綴りのまま渡す。
+- ライブラリが決めるのは、確かに言えることだけ。
+  - `AccessModes` が空なら `textual`、本に画像があれば `visual` も。
+  - `Features` には `tableOfContents` を足す。目次のない本は書き出さないので。
+  - `Hazards` を言わなければ `unknown`。害が無いこと（`none`）は、本が言う。
+- 画像に代替テキストがある（`alternativeText`）、テキストだけで読み通せる（`AccessModesSufficient` の `textual`）といったことは、
+  作った側の主張なので、自動では書かない。原稿のリンター（`AddAccessibility()`）は確かめる助けになるが、主張の裏付けにはならない。
+- `ConformsTo`（`EPUB Accessibility 1.1 - WCAG 2.2 Level AA` など）は、誰がそう判断したか（`CertifiedBy`）と組で書く。
+  片方だけではビルドを止める。規格がそう求めている。
+- `none`・`unknown` をほかの値と並べる、空白を含む値、といった食い違いもビルドを止める。語彙に無い値かどうかは見ない。語彙は増えるので。
+- 目次の `nav` には、`epub:type="toc"` に加えて `role="doc-toc"` を書く。`epub:type` だけでは読み取らない支援技術があるため。
+- ページの一覧（`page-list`）と改ページの印は、まだ無い。紙の本と同じページ番号で引けるようにするためのもの。
+
 ## 向き先による出し分け
 
 電子書籍と印刷では、表紙や奥付が違い、スタイルシートも違う。原稿のほとんどは同じなので、ひとつのプロジェクトから両方を作る。
