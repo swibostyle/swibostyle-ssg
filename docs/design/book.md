@@ -223,8 +223,8 @@ await using var site = builder.Build();
 ## 確かめ方
 
 テストは、ZIP の並び、パッケージ文書と目次の中身、参照の書き換え、止めるべき入力を見る。
-規格への適合は EPUBCheck で確かめる。見本の本は、電子書籍用も印刷用も、EPUBCheck 5.4.0 でエラーも警告も無い（`dotnet run -- check`）。
-EPUBCheck は別のパッケージから動かす（「EPUBCheck で確かめる」）。中核のパッケージには入れていない。
+規格への適合は EPUBCheck で確かめる。見本の本は、電子書籍用も印刷用も、EPUBCheck 5.4.0 でエラーも警告も無かった。
+EPUBCheck は別のリポジトリのパッケージから動かす（「EPUBCheck で確かめる」）。見本の本は、それを参照していない。
 
 ## 書誌（誰が何をしたか、どう並べるか）
 
@@ -281,44 +281,18 @@ if (EpubChecker.Check(epubFile).Write())
   スタイルシートの中の参照、メディアタイプと中身の食い違い、アクセシビリティの情報などは見ない。
   書店に出す前には、EPUBCheck でも確かめる。
 
-## EPUBCheck で確かめる（EpubCheckRunner）
+## EPUBCheck で確かめる
 
-書店は、受け取った本を EPUBCheck で確かめる。`SwiboStyle.Ssg.EpubCheck` パッケージは、その EPUBCheck を、ビルドの中で動かす。
-Java は要らない。
+書店は、受け取った本を EPUBCheck で確かめる。その EPUBCheck を、ビルドの中で Java なしで動かすものは、
+[swibostyle-ssg-extensions](https://github.com/swibostyle/swibostyle-ssg-extensions) の `SwiboStyle.Ssg.Extensions.EpubCheck` にある。
+返すのは、ほかの検査と同じ `SiteDiagnostic` である。
 
-```csharp
-using SwiboStyle.Ssg.EpubCheck;
+このリポジトリに置かない理由は 3 つある。
 
-if (EpubCheckRunner.Check(epubFile).Write())
-{
-    throw new InvalidOperationException("EPUBCheck found errors in the book.");
-}
-```
-
-- EPUBCheck は Java で書かれている。これを IKVM で .NET のアセンブリにして、同じプロセスの中で呼ぶ。
-  Node.js を求めないのと同じ理由で、書く人の機械に Java を求めない。
-- 返すのは、ほかの検査と同じ `SiteDiagnostic`。識別子は EPUBCheck のもの（`RSC-005`・`PKG-006`）をそのまま使う。
-  書店から返ってきた報告と、同じ名前で突き合わせられる。場所は「本のファイル/中のパス(行,桁)」。
-- 誤りと警告だけを返す。`EpubCheckOptions.IncludeInfo` で、情報と使い方の指摘も返す。
-  `Locale` はメッセージの言語（`ja`）、`Profile` は EPUBCheck のプロファイル。
-- 動く EPUBCheck の版は、パッケージの版が決める（いまは 5.4.0）。`EpubCheckRunner.Version` で分かる。
-- 1 冊目は、スキーマの用意に数秒かかる。同じプロセスの 2 冊目からは、1 冊 0.1 秒に満たない。
-- EPUBCheck の中の XSLT の処理系は、自分のスキーマについての注意を標準エラーに書く。検査の間は、それを捨てる。
-
-別のパッケージにしている理由は 3 つある。
-
-- **大きい**。IKVM は Java のクラスライブラリを環境ごとに持つ。参照したプロジェクトの出力は、約 370MB 大きくなる
-  （ひとつの環境向けに発行すれば約 130MB）。
-- **Native AOT では動かない**。IKVM は実行のときにクラスを読み、コードを作る。発行は IL コンパイラーの中で止まる。
-  だから、求められたときに描くモジュールから届く所では、参照しない。`if (SsgApp.IsBuild)` の中か、本のプロジェクトで使う。
-- **ライセンスが違う**。IKVM が持つ OpenJDK のクラスライブラリは、GPLv2 にクラスパス例外を付けたもの。
-
-EPUBCheck と、それが使うライブラリは、このパッケージには入っていない。パッケージが持つのは、どの版を取るかを書いたファイル（POM）だけで、
-参照したプロジェクトがビルドのときに Maven Central から取得し、IKVM がアセンブリにする。2 度目からは、取得したものと作ったものを使い回す。
-通信できない所でビルドするなら、先に `~/.m2` を満たしておく。
-
-確かめたのは Linux（x64）だけ。Java で動かした EPUBCheck と、11 冊（うち 9 冊はわざと壊したもの）で、識別子・重さ・文面・場所がすべて一致した。
-固定レイアウトの本、音声や動画、辞書などのプロファイルは試していない。
+- **ライセンスが違う**。EPUBCheck を .NET の中で動かす IKVM は、OpenJDK のクラスライブラリ（GPLv2 にクラスパス例外を付けたもの）を持つ。
+  EPUBCheck が使うライブラリには、MPL のものがある。このリポジトリは、MIT と両立するものだけで保つ。
+- **大きく、遅い**。変換に時間がかかり、出力も大きい。変換済みのものを配るには、上のライセンスのものを同梱することになる。
+- **Native AOT では動かない**。求められたときに描くモジュールから届く所では、使えない。
 
 ## 印刷用の PDF（BookPdf）
 
