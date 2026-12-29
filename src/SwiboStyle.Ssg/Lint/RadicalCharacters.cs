@@ -11,7 +11,7 @@ public sealed class RadicalCharacters : ISourceRule
     private static readonly Dictionary<int, int> Ideographs = CharacterData.Radicals.ToDictionary(pair => pair.Radical, pair => pair.Ideograph);
 
     /// <inheritdoc />
-    public string Id => "SSG201";
+    public string Id => "SSGC001";
 
     /// <inheritdoc />
     public void Check(SourceDocument document, SourceReport report)

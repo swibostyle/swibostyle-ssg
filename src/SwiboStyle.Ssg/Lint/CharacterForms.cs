@@ -32,7 +32,7 @@ public sealed class CharacterForms(CharacterFamily? preferred = null) : ISourceR
     ];
 
     /// <inheritdoc />
-    public string Id => "SSG204";
+    public string Id => "SSGC004";
 
     /// <inheritdoc />
     public void Check(SourceDocument document, SourceReport report)

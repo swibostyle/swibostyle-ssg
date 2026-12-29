@@ -14,7 +14,7 @@ public sealed class InvisibleCharacters(params int[] allowed) : ISourceRule
     private readonly HashSet<int> _allowed = [0x200C, 0x200D, .. allowed];
 
     /// <inheritdoc />
-    public string Id => "SSG203";
+    public string Id => "SSGC003";
 
     /// <inheritdoc />
     public void Check(SourceDocument document, SourceReport report)

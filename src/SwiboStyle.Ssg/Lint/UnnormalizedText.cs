@@ -15,7 +15,7 @@ public sealed class UnnormalizedText : ISourceRule
     private static readonly Dictionary<(int, int), int> Compositions = CharacterData.Compositions.ToDictionary(entry => (entry.First, entry.Second), entry => entry.Composed);
 
     /// <inheritdoc />
-    public string Id => "SSG205";
+    public string Id => "SSGC005";
 
     /// <inheritdoc />
     public void Check(SourceDocument document, SourceReport report)

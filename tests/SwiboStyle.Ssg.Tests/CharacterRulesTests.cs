@@ -15,8 +15,8 @@ public sealed class CharacterRulesTests
 
         Assert.Equal(
             [
-                "chapter.md(3,2): warning SSG201: '\u2F92' (U+2F92) is a radical, not the ideograph '見' (U+898B). Write the ideograph.",
-                "chapter.md(3,7): warning SSG201: '\u2E80' (U+2E80) is a radical, not an ideograph. Write the ideograph it stands for.",
+                "chapter.md(3,2): warning SSGC001: '\u2F92' (U+2F92) is a radical, not the ideograph '見' (U+898B). Write the ideograph.",
+                "chapter.md(3,7): warning SSGC001: '\u2E80' (U+2E80) is a radical, not an ideograph. Write the ideograph it stands for.",
             ],
             found);
     }
@@ -28,10 +28,10 @@ public sealed class CharacterRulesTests
 
         Assert.Equal(
             [
-                "chapter.md(1,3): warning SSG202: '\uFB01' (U+FB01) is a ligature in one character. Write 'fi'.",
-                "chapter.md(1,9): warning SSG202: U+00AD is a soft hyphen, which cannot be seen. Take it out.",
-                "chapter.md(1,13): warning SSG202: U+FFFD is the replacement character: a character was lost before the text got here.",
-                "chapter.md(1,19): warning SSG202: U+E000 is a private use character. It shows as something else, or as nothing, in another font.",
+                "chapter.md(1,3): warning SSGC002: '\uFB01' (U+FB01) is a ligature in one character. Write 'fi'.",
+                "chapter.md(1,9): warning SSGC002: U+00AD is a soft hyphen, which cannot be seen. Take it out.",
+                "chapter.md(1,13): warning SSGC002: U+FFFD is the replacement character: a character was lost before the text got here.",
+                "chapter.md(1,19): warning SSGC002: U+E000 is a private use character. It shows as something else, or as nothing, in another font.",
             ],
             found);
     }
@@ -43,10 +43,10 @@ public sealed class CharacterRulesTests
 
         Assert.Equal(
             [
-                "chapter.md(2,1): warning SSG203: U+200B is a format character, which cannot be seen. Reading systems do not agree on it; take it out or write what was meant.",
-                "chapter.md(2,3): warning SSG203: U+2003 is a space other than the plain, no-break and ideographic spaces. Reading systems do not agree on it; take it out or write what was meant.",
-                "chapter.md(2,5): warning SSG203: U+202E is a format character, which cannot be seen. Reading systems do not agree on it; take it out or write what was meant.",
-                "chapter.md(2,7): warning SSG203: U+0007 is a control character. Reading systems do not agree on it; take it out or write what was meant.",
+                "chapter.md(2,1): warning SSGC003: U+200B is a format character, which cannot be seen. Reading systems do not agree on it; take it out or write what was meant.",
+                "chapter.md(2,3): warning SSGC003: U+2003 is a space other than the plain, no-break and ideographic spaces. Reading systems do not agree on it; take it out or write what was meant.",
+                "chapter.md(2,5): warning SSGC003: U+202E is a format character, which cannot be seen. Reading systems do not agree on it; take it out or write what was meant.",
+                "chapter.md(2,7): warning SSGC003: U+0007 is a control character. Reading systems do not agree on it; take it out or write what was meant.",
             ],
             found);
         Assert.Empty(Check(new InvisibleCharacters(0x200B), "a\u200Bb\n"));
@@ -59,10 +59,10 @@ public sealed class CharacterRulesTests
 
         Assert.Equal(
             [
-                "chapter.md(3,2): warning SSG204: The wave dash is written as '\uFF5E' (U+FF5E) here and as '\u301C' (U+301C) on line 1. Keep to one.",
-                "chapter.md(3,6): warning SSG204: The wave dash is written as '\u301C' (U+301C) here and as '\uFF5E' (U+FF5E) on line 3. Keep to one.",
-                "chapter.md(3,12): warning SSG204: The dash is written as '\u2014' (U+2014) here and as '\u2015' (U+2015) on line 3. Keep to one.",
-                "chapter.md(3,13): warning SSG204: The dash is written as '\u2014' (U+2014) here and as '\u2015' (U+2015) on line 3. Keep to one.",
+                "chapter.md(3,2): warning SSGC004: The wave dash is written as '\uFF5E' (U+FF5E) here and as '\u301C' (U+301C) on line 1. Keep to one.",
+                "chapter.md(3,6): warning SSGC004: The wave dash is written as '\u301C' (U+301C) here and as '\uFF5E' (U+FF5E) on line 3. Keep to one.",
+                "chapter.md(3,12): warning SSGC004: The dash is written as '\u2014' (U+2014) here and as '\u2015' (U+2015) on line 3. Keep to one.",
+                "chapter.md(3,13): warning SSGC004: The dash is written as '\u2014' (U+2014) here and as '\u2015' (U+2015) on line 3. Keep to one.",
             ],
             found);
         Assert.Empty(Check(new CharacterForms(), "1\uFF5E2、3\uFF5E4\n"));
@@ -75,8 +75,8 @@ public sealed class CharacterRulesTests
 
         Assert.Equal(
             [
-                "chapter.md(1,2): warning SSG204: The wave dash is written as '\uFF5E' (U+FF5E). The sources keep to '\u301C' (U+301C).",
-                "chapter.md(1,10): warning SSG204: The minus sign is written as '\uFF0D' (U+FF0D). The sources keep to '\u2212' (U+2212).",
+                "chapter.md(1,2): warning SSGC004: The wave dash is written as '\uFF5E' (U+FF5E). The sources keep to '\u301C' (U+301C).",
+                "chapter.md(1,10): warning SSGC004: The minus sign is written as '\uFF0D' (U+FF0D). The sources keep to '\u2212' (U+2212).",
             ],
             found);
     }
@@ -88,8 +88,8 @@ public sealed class CharacterRulesTests
 
         Assert.Equal(
             [
-                "chapter.md(1,1): warning SSG205: 'か\u3099' is written as U+304B U+3099. Write it composed, as U+304C.",
-                "chapter.md(2,3): warning SSG205: '\uF900' (U+F900) is a compatibility character that normalization replaces with '\u8C48' (U+8C48). Write the one that is meant, or turn the rule off for it.",
+                "chapter.md(1,1): warning SSGC005: 'か\u3099' is written as U+304B U+3099. Write it composed, as U+304C.",
+                "chapter.md(2,3): warning SSGC005: '\uF900' (U+F900) is a compatibility character that normalization replaces with '\u8C48' (U+8C48). Write the one that is meant, or turn the rule off for it.",
             ],
             found);
         Assert.Empty(Check(new UnnormalizedText(), "がっこう、あ\u309B\n"));
@@ -102,8 +102,8 @@ public sealed class CharacterRulesTests
 
         Assert.Equal(
             [
-                "chapter.md(1,1): warning SSG206: '\U00020BB7' (U+20BB7) is not in the Basic Multilingual Plane. The file writes it 2 times.",
-                "chapter.md(3,4): warning SSG206: '😀' (U+1F600) is not in the Basic Multilingual Plane.",
+                "chapter.md(1,1): warning SSGC006: '\U00020BB7' (U+20BB7) is not in the Basic Multilingual Plane. The file writes it 2 times.",
+                "chapter.md(3,4): warning SSGC006: '😀' (U+1F600) is not in the Basic Multilingual Plane.",
             ],
             found);
     }
@@ -158,8 +158,8 @@ public sealed class CharacterRulesTests
     [Fact]
     public void TurnsACharacterRuleOffWhereTheSourceSaysSo()
     {
-        var found = Check(new RadicalCharacters(), "<!-- lint-disable-next-line SSG201 -->\n部首の\u2F92を説明する。\n\n\u2F92\n");
+        var found = Check(new RadicalCharacters(), "<!-- lint-disable-next-line SSGC001 -->\n部首の\u2F92を説明する。\n\n\u2F92\n");
 
-        Assert.Equal(["chapter.md(4,1): warning SSG201: '\u2F92' (U+2F92) is a radical, not the ideograph '見' (U+898B). Write the ideograph."], found);
+        Assert.Equal(["chapter.md(4,1): warning SSGC001: '\u2F92' (U+2F92) is a radical, not the ideograph '見' (U+898B). Write the ideograph."], found);
     }
 }

@@ -9,7 +9,7 @@ public sealed class PastedCharacters : ISourceRule
     private static readonly string[] Ligatures = ["ff", "fi", "fl", "ffi", "ffl", "st", "st"];
 
     /// <inheritdoc />
-    public string Id => "SSG202";
+    public string Id => "SSGC002";
 
     /// <inheritdoc />
     public void Check(SourceDocument document, SourceReport report)

@@ -10,7 +10,7 @@ namespace SwiboStyle.Ssg.Lint;
 /// <param name="allowed">The characters that pass. Spaces, tabs and line ends always pass.</param>
 /// <param name="description">What the set is, to end the sentence "… is not in": for example <c>the font of the body</c>.</param>
 /// <param name="id">The identifier, so that a linter can hold the rule once for each set.</param>
-public sealed class AllowedCharacters(CharacterSet allowed, string description, string id = "SSG206") : ISourceRule
+public sealed class AllowedCharacters(CharacterSet allowed, string description, string id = "SSGC006") : ISourceRule
 {
     private readonly CharacterSet _allowed = allowed ?? throw new ArgumentNullException(nameof(allowed));
 
