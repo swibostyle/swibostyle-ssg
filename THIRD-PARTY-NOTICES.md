@@ -12,6 +12,8 @@ Material that was only consulted during design, and is not included in the proje
 | [Microsoft.AspNetCore.Components.Web](https://github.com/dotnet/aspnetcore) | 10.0.16 | MIT | Rendering Razor components to HTML |
 | [Microsoft.Extensions.DependencyInjection](https://github.com/dotnet/runtime) | 10.0.16 | MIT | Providing services to components |
 
+The tables in `src/SwiboStyle.Ssg/Lint/CharacterData.cs` are made from `UnicodeData.txt`, `DerivedNormalizationProps.txt` and `EquivalentUnifiedIdeograph.txt` of the Unicode Character Database 18.0.0, © Unicode, Inc., under the [Unicode License v3](https://www.unicode.org/license.txt).
+
 The `SwiboStyle.Ssg.TextImages` package depends on these as well.
 
 | Component | Version | License | Used for |

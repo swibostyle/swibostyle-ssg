@@ -95,6 +95,59 @@ public sealed class LongParagraphs(int limit) : ISourceRule
 - 文章についてのルール（表記のゆれ、ルビの付け方、文の長さ、語の一覧）は、入れていない。
   決まりは本ごとに違うので、パッケージやプロジェクトが足すものとする。
 
+## 文字のルール
+
+見た目では分からない文字の誤りを見る。どれも `CreateDefault` には入っていない。本が、要るものを足す。
+
+```csharp
+var body = SkiaCharacterSets.FromFont("fonts/Body-Regular.ttf");
+
+var linter = SourceLinter.CreateDefault()
+    .Add(new RadicalCharacters(), DiagnosticSeverity.Error)
+    .Add(new PastedCharacters(), DiagnosticSeverity.Error)
+    .Add(new InvisibleCharacters())
+    .Add(new CharacterForms())
+    .Add(new UnnormalizedText())
+    .Add(new AllowedCharacters(body, "the font of the body", "BOOK001"))
+    .Add(new AllowedCharacters(CharacterSet.FromFile("etc/store-characters.txt"), "the list of the store", "BOOK002"));
+```
+
+| 識別子 | クラス | 見つけるもの |
+| --- | --- | --- |
+| `SSG201` | `RadicalCharacters` | 漢字のつもりで書かれた部首（U+2F92 の「⾒」。正しくは U+898B の「見」）。直す先の漢字を添える |
+| `SSG202` | `PastedCharacters` | 貼り付けの残り。1 文字になった合字（U+FB01）、ソフトハイフン、置換文字（U+FFFD）、私用領域の文字 |
+| `SSG203` | `InvisibleCharacters` | 見えない文字。制御文字、書式文字（ゼロ幅スペース、向きの制御）、普通・改行なし・全角のほかの空白 |
+| `SSG204` | `CharacterForms` | 書いた環境で符号が分かれる文字（波ダッシュ U+301C と全角チルダ U+FF5E など）の混在 |
+| `SSG205` | `UnnormalizedText` | 合成されていない文字（「か」と U+3099）と、正規化で別の字に置き換わる互換文字 |
+| `SSG206` | `AllowedCharacters` | 渡した文字の集合に無い文字 |
+
+- **部首**: PDF から写した文章に入りやすい。PDF がひとつのグリフに複数の符号を挙げていると、写す側が部首のほうを選ぶことがある。
+  見た目は同じで、検索・読み上げ・ルビがすべて外れる。対応する漢字は Unicode の資料（Equivalent_Unified_Ideograph）から引く。
+- **見えない文字**: 通すのは、普通の空白・改行なしの空白（U+00A0）・全角の空白（U+3000）・ゼロ幅接合子と非接合子・タブと改行。
+  ほかは、読む側のソフトによって扱いが分かれる。使える空白をこの範囲に限っている書店がある。通したい符号は、引数で足す。
+- **符号が分かれる文字**: Shift_JIS の同じ符号が、Windows とそれ以外とで別の Unicode の符号に直される組がある
+  （波ダッシュ、双柱、マイナス、セント、ポンド、否定）。どちらが正しいとは決めない。
+  引数なしでは、ひとつのファイルが両方で書いているときだけ言う。`new CharacterForms(CharacterFamily.Jis)` のように片方を選ぶと、もう片方をすべて言う。
+  ダッシュ（U+2014 と U+2015）は、混在だけを見る。
+- **正規化**: 見るのは、文字とその次の文字の組だけ。結合文字の並び順が正規化で変わる場合は見つけない。
+  人名の異体字など、互換文字をわざと使うところは、原稿の側で止める（「原稿の側で止める」）。
+- **文字の集合**（`CharacterSet`）: フォントが持つ文字や、書店のビューアが表示できる文字を表す。作り方は三つ。
+  - `SkiaCharacterSets.FromFont(file)`（TextImages のパッケージ）: フォントのファイルがグリフを持つ文字。
+  - `CharacterSet.FromFile(file)`: 1 行に 16 進の符号をひとつ（`2f9f4`・`U+3042`）、または範囲（`3041-3096`）。`#` より後は読まない。
+  - `CharacterSet.BasicMultilingualPlane`・`FromRanges`・`Of`・`Union`。
+- 集合のファイルを読む形にしたのは、表を公開できないことがあるため。表は本のリポジトリや手元に置いたまま使える。
+  ライブラリが持つのは、仕組みと、公開されている規格から決まる集合だけ。
+- `AllowedCharacters` は、同じ文字をファイルごとに 1 回だけ、最初の場所で言い、回数を添える。
+  集合ごとに別の識別子を渡せば、ひとつのリンターにいくつも並べられる。
+- 文字のルールは、ファイルの全文（メタデータの欄も、コードの囲みの中も）を見る。写し間違いは、どこにあっても誤りなので。
+
+### 実行環境の文字の資料に頼らない
+
+.NET の正規化（`string.Normalize`）は、実行環境の資料（ICU）を使う。資料を持たない設定（`InvariantGlobalization`）では、
+ASCII のほかは何も変えない。このリポジトリも、エッジのモジュールも、その設定で動く。
+同じ原稿に、機械によって違う答えを出さないよう、要る分だけを Unicode Character Database から作って持つ（`CharacterData.cs`）。
+部首と漢字の対応、1 文字に置き換わる文字、2 文字を 1 文字にする組み合わせの三つ。
+
 ## 原稿の側で止める
 
 ```markdown
@@ -120,5 +173,7 @@ public sealed class LongParagraphs(int limit) : ISourceRule
 ## まだ無いもの
 
 - `.md.razor`・Razor のページ・スタイルシート・本の設定を見るルール。今は Markdown のファイルだけ。
-- 向き先（`epub`・`print`）ごとの重さ。フォントに無い文字、書店が受け付けないスタイルの検査。
+- 向き先（`epub`・`print`）ごとの重さ。書店が受け付けないスタイルの検査。
+- 文字の集合のうち、規格から決まるもの（JIS X 0208・JIS X 0213・Adobe-Japan1 の各水準）。絵文字を、画像にするものとして通す指定。
+- 本をまたいだ混在（章ごとに違う波ダッシュ）。今は、ファイルの中の混在だけ。
 - 自動の修正。SARIF や、ビルドのサーバーの注釈の形式での出力。外の文章用の道具への橋渡し。

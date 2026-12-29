@@ -8,7 +8,12 @@ using SwiboStyle.Ssg.Samples.Book.Components;
 
 var linter = SourceLinter.CreateDefault()
     .Add(new FrontMatterKeys(["htmlClass", .. EpubSpineItem.FrontMatterKeys]))
-    .Add(new BookMarkup(), DiagnosticSeverity.Error);
+    .Add(new BookMarkup(), DiagnosticSeverity.Error)
+    .Add(new RadicalCharacters(), DiagnosticSeverity.Error)
+    .Add(new PastedCharacters(), DiagnosticSeverity.Error)
+    .Add(new InvisibleCharacters())
+    .Add(new CharacterForms())
+    .Add(new UnnormalizedText());
 if (args is ["lint"])
 {
     return linter.CheckMarkdown("Pages", Book.Markdown).Write() ? 1 : 0;
