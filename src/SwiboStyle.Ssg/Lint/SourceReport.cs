@@ -9,14 +9,23 @@ public sealed class SourceReport
     private readonly string _id;
     private readonly DiagnosticSeverity _severity;
     private readonly List<SiteDiagnostic> _found;
+    private readonly Func<int, bool> _isOff;
 
-    internal SourceReport(SourceDocument document, string id, DiagnosticSeverity severity, List<SiteDiagnostic> found)
+    internal SourceReport(SourceDocument document, string id, DiagnosticSeverity severity, List<SiteDiagnostic> found, Func<int, bool> isOff)
     {
+        _isOff = isOff;
         _document = document;
         _id = id;
         _severity = severity;
         _found = found;
     }
+
+    /// <summary>
+    /// Whether a comment in the file turns the rule off on a line, counted from 1. A finding on such a line is dropped
+    /// without asking. A rule asks when it gathers several places into one finding, so that a place the writer has
+    /// allowed neither counts nor hides the others.
+    /// </summary>
+    public bool IsOff(int line) => _isOff(line);
 
     /// <summary>Reports a finding at a node of the syntax tree.</summary>
     public void Add(MarkdownObject node, string message)
