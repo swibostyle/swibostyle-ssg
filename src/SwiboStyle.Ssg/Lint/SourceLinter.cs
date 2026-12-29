@@ -107,15 +107,16 @@ public sealed class SourceLinter
         var syntax = MarkdownTree.ParseSyntax(body, options);
         var document = new SourceDocument(file, sourceFile, text, metadata, text.Length - body.Length, syntax, files);
         var found = new List<SiteDiagnostic>();
-        foreach (var (rule, severity) in _rules)
-        {
-            rule.Check(document, new SourceReport(document, rule.Id, severity, found));
-        }
-
         var switches = Switches(document);
         var offForFile = metadata.GetList(DisableKey);
+        foreach (var (rule, severity) in _rules)
+        {
+            var id = rule.Id;
+            rule.Check(document, new SourceReport(document, id, severity, found, line => IsOff(switches, id, line)));
+        }
+
         return [.. found
-            .Where(diagnostic => !offForFile.Contains(diagnostic.Id, StringComparer.Ordinal) && !IsOff(switches, diagnostic))
+            .Where(diagnostic => !offForFile.Contains(diagnostic.Id, StringComparer.Ordinal) && !(diagnostic.Line is { } line && IsOff(switches, diagnostic.Id, line)))
             .OrderBy(diagnostic => diagnostic.Line ?? 0)
             .ThenBy(diagnostic => diagnostic.Column ?? 0)];
     }
@@ -136,15 +137,10 @@ public sealed class SourceLinter
         return new(UnreadableFrontMatterId, DiagnosticSeverity.Error, message) { File = file, Line = line };
     }
 
-    private static bool IsOff(List<Switch> switches, SiteDiagnostic diagnostic)
+    private static bool IsOff(List<Switch> switches, string id, int line)
     {
-        if (diagnostic.Line is not { } line)
-        {
-            return false;
-        }
-
         var off = false;
-        foreach (var entry in switches.Where(entry => entry.Speaks(diagnostic.Id)))
+        foreach (var entry in switches.Where(entry => entry.Speaks(id)))
         {
             if (entry.Kind == SwitchKind.NextLine)
             {

@@ -162,4 +162,20 @@ public sealed class CharacterRulesTests
 
         Assert.Equal(["chapter.md(4,1): warning SSGC001: '\u2F92' (U+2F92) is a radical, not the ideograph '見' (U+898B). Write the ideograph."], found);
     }
+
+    [Fact]
+    public void AnAllowedLineDoesNotHideTheSameCharacterElsewhere()
+    {
+        var found = Check(new AllowedCharacters(CharacterSet.BasicMultilingualPlane, "the Basic Multilingual Plane"), "<!-- lint-disable-next-line SSGC006 -->\n\U0001F600\n\n\U0001F600\n");
+
+        Assert.Equal(["chapter.md(4,1): warning SSGC006: '\U0001F600' (U+1F600) is not in the Basic Multilingual Plane."], found);
+    }
+
+    [Fact]
+    public void AnAllowedLineIsNotPartOfAMixture()
+    {
+        var found = Check(new CharacterForms(), "<!-- lint-disable-next-line SSGC004 -->\n\u301C\n\n\uFF5E\n");
+
+        Assert.Empty(found);
+    }
 }

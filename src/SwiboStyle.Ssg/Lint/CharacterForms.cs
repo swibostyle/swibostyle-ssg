@@ -44,7 +44,7 @@ public sealed class CharacterForms(CharacterFamily? preferred = null) : ISourceR
         {
             foreach (var (jis, windows, name, hasFamily) in Pairs)
             {
-                if (character.Value != jis && character.Value != windows)
+                if ((character.Value != jis && character.Value != windows) || report.IsOff(line))
                 {
                     continue;
                 }
