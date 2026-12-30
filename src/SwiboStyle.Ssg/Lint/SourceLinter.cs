@@ -36,7 +36,12 @@ public sealed class SourceLinter
     /// </summary>
     /// <param name="severity">How much their findings matter.</param>
     public SourceLinter AddAccessibility(DiagnosticSeverity severity = DiagnosticSeverity.Warning)
-        => Add(new ImageAlternativeText(), severity);
+        => Add(new ImageAlternativeText(), severity)
+            .Add(new AdjacentRubies(), severity)
+            .Add(new RubyEmphasisMarks(), severity)
+            .Add(new RubySmallKana(), severity)
+            .Add(new SpacedWords(), severity)
+            .Add(new LinkText(), severity);
 
     /// <summary>Adds a rule, or replaces the rule with the same identifier.</summary>
     /// <param name="rule">The rule.</param>

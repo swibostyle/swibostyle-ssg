@@ -116,9 +116,19 @@ internal sealed class BracketNotation(MarkdownOptions options) : IMarkdownExtens
                 before.Content = content;
             }
 
-            processor.Inline = new RubyInline(baseText, text.Substring(start + 1, close - start - 1));
+            processor.Inline = Placed(new RubyInline(baseText, text.Substring(start + 1, close - start - 1)), processor, start - baseLength, close);
             slice.Start = close + 1;
             return true;
+        }
+
+        /// <summary>Says where in the source a ruby is written, so that a check can point at it.</summary>
+        private static RubyInline Placed(RubyInline ruby, InlineProcessor processor, int start, int end)
+        {
+            var position = processor.GetSourcePosition(start, out var line, out var column);
+            ruby.Span = new(position, position + end - start);
+            ruby.Line = line;
+            ruby.Column = column;
+            return ruby;
         }
 
         private static bool MatchBar(InlineProcessor processor, ref StringSlice slice, string text, int start, int end)
@@ -158,7 +168,7 @@ internal sealed class BracketNotation(MarkdownOptions options) : IMarkdownExtens
                 return false;
             }
 
-            processor.Inline = new RubyInline(baseText, text.Substring(open + 1, close - open - 1));
+            processor.Inline = Placed(new RubyInline(baseText, text.Substring(open + 1, close - open - 1)), processor, start, close);
             slice.Start = close + 1;
             return true;
         }
