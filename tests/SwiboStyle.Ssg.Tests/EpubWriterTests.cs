@@ -242,7 +242,7 @@ public sealed class EpubWriterTests : IDisposable
             one,
             StringComparison.Ordinal);
         Assert.Contains("<text>*</text>", one, StringComparison.Ordinal);
-        Assert.Contains("<p><img class=\"mark\" src=\"glyphs/002b.png\" alt=\"+\" /> and <img class=\"mark\" src=\"glyphs/002a.png\" alt=\"*\" /></p>", Read(archive, "item/two.xhtml"), StringComparison.Ordinal);
+        Assert.Contains("<p><img class=\"mark\" src=\"glyphs/002b.png\" alt=\"plus\" /> and <img class=\"mark\" src=\"glyphs/002a.png\" alt=\"*\" /></p>", Read(archive, "item/two.xhtml"), StringComparison.Ordinal);
         Assert.Contains("href=\"glyphs/002a.png\" media-type=\"image/png\"", Read(archive, "item/package.opf"), StringComparison.Ordinal);
         using var image = archive.GetEntry("item/glyphs/002a.png")!.Open();
         Assert.Equal('*', image.ReadByte());
@@ -420,12 +420,12 @@ public sealed class EpubWriterTests : IDisposable
         return reader.ReadToEnd();
     }
 
-    /// <summary>Shows every asterisk and plus sign as an image whose content is that character.</summary>
+    /// <summary>Shows every asterisk and plus sign as an image whose content is that character. The plus sign is read aloud as a word.</summary>
     private sealed class MarkImages : ITextImages
     {
         public IReadOnlyList<TextImageRun> Find(string text)
             => [.. Enumerable.Range(0, text.Length).Where(index => text[index] is '*' or '+').Select(index => new TextImageRun(index, 1))];
 
-        public TextImage Draw(string run) => new(Encoding.ASCII.GetBytes(run), "mark");
+        public TextImage Draw(string run) => new(Encoding.ASCII.GetBytes(run), "mark") { Alt = run == "+" ? "plus" : null };
     }
 }

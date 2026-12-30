@@ -29,6 +29,13 @@ public sealed record SkiaTextImageOptions
     /// </summary>
     public bool SpacingMarksOnVoicedKana { get; init; }
 
+    /// <summary>
+    /// Characters that are drawn with a font of their own, one image for each: characters the body font lacks,
+    /// or that reading systems are not trusted to have, such as a character of another language or a rare form
+    /// of a kanji. A character in more than one entry is drawn with the font of the first.
+    /// </summary>
+    public IReadOnlyList<SkiaGaiji> Gaiji { get; init; } = [];
+
     /// <summary>The height in pixels that one em of text is drawn at.</summary>
     public int PixelsPerEm { get; init; } = 128;
 
@@ -43,4 +50,7 @@ public sealed record SkiaTextImageOptions
     /// one em wide and high, with the baseline 0.12 em above its bottom edge.
     /// </summary>
     public string VoicedClass { get; init; } = "voiced-kana";
+
+    /// <summary>The class of the image of a character of <see cref="Gaiji"/>. The image is the em box of the character, as for a kana with a voiced mark.</summary>
+    public string GaijiClass { get; init; } = "gaiji";
 }

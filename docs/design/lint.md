@@ -139,6 +139,8 @@ var linter = SourceLinter.CreateDefault()
   - `SkiaCharacterSets.FromFont(file)`（TextImages のパッケージ）: フォントのファイルがグリフを持つ文字。
   - `CharacterSet.FromFile(file)`: 1 行に 16 進の符号をひとつ（`2f9f4`・`U+3042`）、または範囲（`3041-3096`）。`#` より後は読まない。
   - `CharacterSet.BasicMultilingualPlane`・`FromRanges`・`Of`・`Union`。
+- 画像になる文字は通す。`SkiaTextImages.Characters`（外字と絵文字）を `Union` で足す。
+  `new AllowedCharacters(body.Union(images.Characters), "the fonts of the book", "BOOK001")`。意図した外字は静かになり、意図しない字だけが残る。
 - 集合のファイルを読む形にしたのは、表を公開できないことがあるため。表は本のリポジトリや手元に置いたまま使える。
   ライブラリが持つのは、仕組みと、公開されている規格から決まる集合だけ。
 - `AllowedCharacters` は、同じ文字をファイルごとに 1 回だけ、最初の場所で言い、回数を添える。
@@ -214,7 +216,7 @@ ASCII のほかは何も変えない。このリポジトリも、エッジの�
 
 - `.md.razor`・Razor のページ・スタイルシート・本の設定を見るルール。今は Markdown のファイルだけ。
 - 向き先（`epub`・`print`）ごとの重さ。書店が受け付けないスタイルの検査。
-- 文字の集合のうち、規格から決まるもの（JIS X 0208・JIS X 0213・Adobe-Japan1 の各水準）。絵文字を、画像にするものとして通す指定。
+- 文字の集合のうち、規格から決まるもの（JIS X 0208・JIS X 0213・Adobe-Japan1 の各水準）。
 - 本をまたいだ混在（章ごとに違う波ダッシュ）。今は、ファイルの中の混在だけ。
 - アクセシビリティのルールの残り。ルビのある箇所と無い箇所が混ざる語（本全体を見る必要がある）、顔文字、
   代替テキストの中身、色のコントラスト。基準で選んで足す入口。

@@ -22,4 +22,11 @@ public readonly record struct TextImageRun(int Start, int Length);
 /// <summary>The image of a run of text.</summary>
 /// <param name="Png">The image, as a PNG file.</param>
 /// <param name="Class">The class of the <c>img</c> element, by which the style sheet of the book sizes and places it.</param>
-public sealed record TextImage(byte[] Png, string Class);
+public sealed record TextImage(byte[] Png, string Class)
+{
+    /// <summary>
+    /// What stands for the image when it is not seen: what a reading system reads aloud. The run itself when
+    /// omitted, which suits a character a reader's voice knows; a reading suits one it does not.
+    /// </summary>
+    public string? Alt { get; init; }
+}

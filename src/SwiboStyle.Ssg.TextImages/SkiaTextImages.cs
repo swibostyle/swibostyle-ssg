@@ -2,6 +2,7 @@ using System.Text;
 using SkiaSharp;
 using SkiaSharp.HarfBuzz;
 using SwiboStyle.Ssg.Epub;
+using SwiboStyle.Ssg.Lint;
 
 namespace SwiboStyle.Ssg.TextImages;
 
@@ -17,6 +18,7 @@ public sealed class SkiaTextImages : ITextImages, IDisposable
     private readonly SkiaTextImageOptions _options;
     private readonly SKTypeface? _emoji;
     private readonly SKTypeface? _text;
+    private readonly List<(SkiaGaiji Gaiji, SKTypeface Typeface)> _gaiji = [];
 
     /// <summary>Loads the fonts that <paramref name="options"/> names.</summary>
     /// <exception cref="ArgumentOutOfRangeException"><see cref="SkiaTextImageOptions.PixelsPerEm"/> is not positive.</exception>
@@ -28,13 +30,19 @@ public sealed class SkiaTextImages : ITextImages, IDisposable
         _options = options;
         _emoji = Load(options.EmojiFont);
         _text = Load(options.TextFont);
+        foreach (var gaiji in options.Gaiji)
+        {
+            ArgumentNullException.ThrowIfNull(gaiji);
+            _gaiji.Add((gaiji, Load(gaiji.Font, gaiji.FontIndex)!));
+        }
     }
 
     /// <inheritdoc />
     public IReadOnlyList<TextImageRun> Find(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        return TextRuns.Find(text, emoji: _emoji is not null, voicedMarks: _text is not null, _options.SpacingVoicedMarks, _options.SpacingMarksOnVoicedKana);
+        var runs = TextRuns.Find(text, emoji: _emoji is not null, voicedMarks: _text is not null, _options.SpacingVoicedMarks, _options.SpacingMarksOnVoicedKana);
+        return _gaiji.Count == 0 ? runs : WithGaiji(text, runs);
     }
 
     /// <inheritdoc />
@@ -42,6 +50,11 @@ public sealed class SkiaTextImages : ITextImages, IDisposable
     public TextImage Draw(string run)
     {
         ArgumentException.ThrowIfNullOrEmpty(run);
+        if (GaijiOf(run) is var (gaiji, typeface))
+        {
+            return new TextImage(DrawGaiji(typeface, run), _options.GaijiClass) { Alt = gaiji.Readings.GetValueOrDefault(run) };
+        }
+
         return _text is not null && TextRuns.IsVoiced(run, out var letter, out var semiVoiced)
             ? new TextImage(DrawVoiced(_text, run, letter, semiVoiced), _options.VoicedClass)
             : new TextImage(DrawEmoji(_emoji ?? throw new InvalidOperationException("No emoji font is set."), run), _options.EmojiClass);
@@ -52,12 +65,98 @@ public sealed class SkiaTextImages : ITextImages, IDisposable
     {
         _emoji?.Dispose();
         _text?.Dispose();
+        foreach (var (_, typeface) in _gaiji)
+        {
+            typeface.Dispose();
+        }
     }
 
-    private static SKTypeface? Load(string? file)
+    /// <summary>
+    /// The characters this draws as images, for a check of the characters of the sources to let them pass:
+    /// those of <see cref="SkiaTextImageOptions.Gaiji"/>, and when an emoji font is set, the emoji it has
+    /// with the characters that join and vary them.
+    /// </summary>
+    public CharacterSet Characters
+    {
+        get
+        {
+            var characters = _gaiji.Aggregate(CharacterSet.FromRanges([]), (all, entry) => all.Union(entry.Gaiji.Characters));
+            if (_emoji is null)
+            {
+                return characters;
+            }
+
+            using var font = new SKFont(_emoji);
+            var emoji = EmojiData.Emoji.Concat(EmojiData.ExtendedPictographic)
+                .SelectMany(range => Enumerable.Range(range.First, range.Last - range.First + 1))
+                .Where(codePoint => codePoint > 0x7F && font.GetGlyph(codePoint) != 0)
+                .Select(codePoint => (codePoint, codePoint));
+            return characters.Union(CharacterSet.FromRanges([.. emoji, (0x200D, 0x200D), (0x20E3, 0x20E3), (0xFE0E, 0xFE0F), (0xE0020, 0xE007F)]));
+        }
+    }
+
+    private (SkiaGaiji Gaiji, SKTypeface Typeface)? GaijiOf(string run)
+    {
+        if (Rune.TryGetRuneAt(run, 0, out var rune) && rune.Utf16SequenceLength == run.Length)
+        {
+            foreach (var entry in _gaiji)
+            {
+                if (entry.Gaiji.Characters.Contains(rune))
+                {
+                    return entry;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Adds each character of the gaiji that no other run holds, as a run of its own.</summary>
+    private List<TextImageRun> WithGaiji(string text, IReadOnlyList<TextImageRun> runs)
+    {
+        var all = new List<TextImageRun>();
+        var next = 0;
+        var index = 0;
+        while (index < text.Length)
+        {
+            if (next < runs.Count && runs[next].Start == index)
+            {
+                all.Add(runs[next]);
+                index += runs[next].Length;
+                next++;
+                continue;
+            }
+
+            var length = Rune.TryGetRuneAt(text, index, out var rune) ? rune.Utf16SequenceLength : 1;
+            if (length == rune.Utf16SequenceLength && _gaiji.Exists(entry => entry.Gaiji.Characters.Contains(rune)))
+            {
+                all.Add(new TextImageRun(index, length));
+            }
+
+            index += length;
+        }
+
+        return all;
+    }
+
+    private byte[] DrawGaiji(SKTypeface typeface, string run)
+    {
+        var size = _options.PixelsPerEm;
+        using var font = new SKFont(typeface, size) { Subpixel = true };
+        var codePoint = Rune.GetRuneAt(run, 0).Value;
+        var glyph = font.GetGlyph(codePoint) is not 0 and var found
+            ? found
+            : throw new InvalidOperationException($"The font of the gaiji has no glyph for '{run}' ({CodePoints(run)}).");
+        using var surface = Surface(size, size);
+        using var paint = Paint();
+        DrawGlyph(surface.Canvas, font, glyph, (size - font.GetGlyphWidths([glyph])[0]) / 2, size * (1 - Descent), paint);
+        return Encode(surface);
+    }
+
+    private static SKTypeface? Load(string? file, int index = 0)
         => file is null
             ? null
-            : SKTypeface.FromFile(file) ?? throw new InvalidOperationException($"{file}: the file cannot be read as a font.");
+            : SKTypeface.FromFile(file, index) ?? throw new InvalidOperationException($"{file}: the file cannot be read as a font.");
 
     private byte[] DrawEmoji(SKTypeface typeface, string run)
     {
