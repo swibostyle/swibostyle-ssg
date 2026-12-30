@@ -1,4 +1,5 @@
 using SkiaSharp;
+using SwiboStyle.Ssg.Lint;
 using SwiboStyle.Ssg.TextImages;
 
 namespace SwiboStyle.Ssg.Tests;
@@ -181,4 +182,46 @@ public sealed class SkiaTextImagesTests
 
     private static IEnumerable<SKColor> Pixels(SKBitmap bitmap)
         => Enumerable.Range(0, bitmap.Height).SelectMany(y => Enumerable.Range(0, bitmap.Width).Select(x => bitmap.GetPixel(x, y)));
+
+    [Fact]
+    public void DrawsTheCharactersABookNamesWithTheFontItNamesForThem()
+    {
+        var gaiji = new SkiaGaiji(Options.TextFont!, CharacterSet.Of("ん")) { Readings = new Dictionary<string, string> { ["ん"] = "うん" } };
+        using var images = new SkiaTextImages(Options with { Gaiji = [gaiji] });
+        var text = "aんbあ゛😀";
+
+        var runs = images.Find(text).Select(run => text.Substring(run.Start, run.Length)).ToArray();
+        var image = images.Draw("ん");
+
+        Assert.Equal(["ん", "あ゛", "😀"], runs);
+        Assert.Equal("gaiji", image.Class);
+        Assert.Equal("うん", image.Alt);
+        using var bitmap = SKBitmap.Decode(image.Png);
+        Assert.Equal((128, 128), (bitmap.Width, bitmap.Height));
+        Assert.Contains(bitmap.Pixels, pixel => pixel.Alpha != 0);
+    }
+
+    [Fact]
+    public void RefusesACharacterTheFontNamedForItLacks()
+    {
+        using var images = new SkiaTextImages(Options with { Gaiji = [new(Options.TextFont!, CharacterSet.Of("\u8D35"))] });
+
+        var refusal = Assert.Throws<InvalidOperationException>(() => images.Draw("\u8D35"));
+
+        Assert.Contains("U+8D35", refusal.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void NamesTheCharactersItDrawsSoThatAChecksLetsThemPass()
+    {
+        using var images = new SkiaTextImages(Options with { Gaiji = [new(Options.TextFont!, CharacterSet.Of("\u8D35"))] });
+        using var none = new SkiaTextImages(Options with { EmojiFont = null });
+
+        Assert.True(images.Characters.Contains(0x8D35));
+        Assert.True(images.Characters.Contains(0x1F600));
+        Assert.True(images.Characters.Contains(0xFE0F));
+        Assert.False(images.Characters.Contains('1'));
+        Assert.False(images.Characters.Contains('ん'));
+        Assert.Equal(0, none.Characters.Count);
+    }
 }

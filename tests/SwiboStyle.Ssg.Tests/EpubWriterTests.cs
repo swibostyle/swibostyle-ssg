@@ -72,7 +72,7 @@ public sealed class EpubWriterTests : IDisposable
             StringComparison.Ordinal);
 
         var navigation = Read(archive, "item/nav.xhtml");
-        Assert.Contains("<nav epub:type=\"toc\" id=\"toc\"><h1>Contents</h1><ol><li><a href=\"text/second.xhtml\">Second</a></li></ol></nav>", navigation, StringComparison.Ordinal);
+        Assert.Contains("<nav epub:type=\"toc\" role=\"doc-toc\" id=\"toc\"><h1>Contents</h1><ol><li><a href=\"text/second.xhtml\">Second</a></li></ol></nav>", navigation, StringComparison.Ordinal);
         Assert.Contains("<a epub:type=\"bodymatter\" href=\"text/second.xhtml\">Second</a>", navigation, StringComparison.Ordinal);
     }
 
@@ -242,7 +242,7 @@ public sealed class EpubWriterTests : IDisposable
             one,
             StringComparison.Ordinal);
         Assert.Contains("<text>*</text>", one, StringComparison.Ordinal);
-        Assert.Contains("<p><img class=\"mark\" src=\"glyphs/002b.png\" alt=\"+\" /> and <img class=\"mark\" src=\"glyphs/002a.png\" alt=\"*\" /></p>", Read(archive, "item/two.xhtml"), StringComparison.Ordinal);
+        Assert.Contains("<p><img class=\"mark\" src=\"glyphs/002b.png\" alt=\"plus\" /> and <img class=\"mark\" src=\"glyphs/002a.png\" alt=\"*\" /></p>", Read(archive, "item/two.xhtml"), StringComparison.Ordinal);
         Assert.Contains("href=\"glyphs/002a.png\" media-type=\"image/png\"", Read(archive, "item/package.opf"), StringComparison.Ordinal);
         using var image = archive.GetEntry("item/glyphs/002a.png")!.Open();
         Assert.Equal('*', image.ReadByte());
@@ -270,6 +270,76 @@ public sealed class EpubWriterTests : IDisposable
         Assert.Contains("<meta property=\"ebpaj:guide-version\">1.1.3</meta>", package, StringComparison.Ordinal);
         Assert.Contains("<meta property=\"schema:accessMode\">textual</meta>", package, StringComparison.Ordinal);
         Assert.Contains("<meta name=\"original-resolution\" content=\"1600x2400\" />", package, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SaysHowTheBookCanBeRead()
+    {
+        await using var site = SampleSite();
+        var book = Book with
+        {
+            Accessibility = new()
+            {
+                AccessModesSufficient = [["textual"], ["textual", "visual"]],
+                Features = ["alternativeText", "readingOrder"],
+                Hazards = ["none"],
+                Summary = "Every image has a description.",
+                ConformsTo = "EPUB Accessibility 1.1 - WCAG 2.2 Level AA",
+                CertifiedBy = "Example Press",
+            },
+        };
+
+        await site.WriteEpubAsync(EpubFile, book);
+
+        using var archive = ZipFile.OpenRead(EpubFile);
+        var package = Read(archive, "item/package.opf");
+        Assert.Contains(
+            "<meta property=\"schema:accessMode\">textual</meta><meta property=\"schema:accessMode\">visual</meta>"
+                + "<meta property=\"schema:accessModeSufficient\">textual</meta><meta property=\"schema:accessModeSufficient\">textual,visual</meta>"
+                + "<meta property=\"schema:accessibilityFeature\">alternativeText</meta><meta property=\"schema:accessibilityFeature\">readingOrder</meta>"
+                + "<meta property=\"schema:accessibilityFeature\">tableOfContents</meta>"
+                + "<meta property=\"schema:accessibilityHazard\">none</meta>"
+                + "<meta property=\"schema:accessibilitySummary\">Every image has a description.</meta>"
+                + "<meta property=\"dcterms:conformsTo\" id=\"conformance\">EPUB Accessibility 1.1 - WCAG 2.2 Level AA</meta>"
+                + "<meta property=\"a11y:certifiedBy\" refines=\"#conformance\">Example Press</meta>",
+            package.ReplaceLineEndings("").Replace("    ", "", StringComparison.Ordinal),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SaysTheLeastWhenTheBookOnlyAsksForAccessibilityMetadata()
+    {
+        await using var site = SampleSite();
+
+        await site.WriteEpubAsync(EpubFile, Book with { Accessibility = new() });
+
+        using var archive = ZipFile.OpenRead(EpubFile);
+        var package = Read(archive, "item/package.opf");
+        Assert.Contains("<meta property=\"schema:accessMode\">visual</meta>", package, StringComparison.Ordinal);
+        Assert.Contains("<meta property=\"schema:accessibilityFeature\">tableOfContents</meta>", package, StringComparison.Ordinal);
+        Assert.Contains("<meta property=\"schema:accessibilityHazard\">unknown</meta>", package, StringComparison.Ordinal);
+        Assert.DoesNotContain("accessModeSufficient", package, StringComparison.Ordinal);
+        Assert.DoesNotContain("conformsTo", package, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RefusesAccessibilityMetadataThatContradictsItself()
+    {
+        await using var site = SampleSite();
+
+        var hazards = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => site.WriteEpubAsync(EpubFile, Book with { Accessibility = new() { Hazards = ["none", "flashing"] } }));
+        var features = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => site.WriteEpubAsync(EpubFile, Book with { Accessibility = new() { Features = ["none"] } }));
+        var claim = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => site.WriteEpubAsync(EpubFile, Book with { Accessibility = new() { ConformsTo = "EPUB Accessibility 1.1 - WCAG 2.2 Level A" } }));
+        var word = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => site.WriteEpubAsync(EpubFile, Book with { Accessibility = new() { AccessModes = ["by eye"] } }));
+
+        Assert.Contains("Either stands alone", hazards.Message, StringComparison.Ordinal);
+        Assert.Contains("leave those two out", features.Message, StringComparison.Ordinal);
+        Assert.Contains("Set CertifiedBy", claim.Message, StringComparison.Ordinal);
+        Assert.Contains("'by eye' is not an access mode", word.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -350,12 +420,12 @@ public sealed class EpubWriterTests : IDisposable
         return reader.ReadToEnd();
     }
 
-    /// <summary>Shows every asterisk and plus sign as an image whose content is that character.</summary>
+    /// <summary>Shows every asterisk and plus sign as an image whose content is that character. The plus sign is read aloud as a word.</summary>
     private sealed class MarkImages : ITextImages
     {
         public IReadOnlyList<TextImageRun> Find(string text)
             => [.. Enumerable.Range(0, text.Length).Where(index => text[index] is '*' or '+').Select(index => new TextImageRun(index, 1))];
 
-        public TextImage Draw(string run) => new(Encoding.ASCII.GetBytes(run), "mark");
+        public TextImage Draw(string run) => new(Encoding.ASCII.GetBytes(run), "mark") { Alt = run == "+" ? "plus" : null };
     }
 }

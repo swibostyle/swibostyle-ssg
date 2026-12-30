@@ -10,9 +10,11 @@ public sealed class SourceReport
     private readonly DiagnosticSeverity _severity;
     private readonly List<SiteDiagnostic> _found;
     private readonly Func<int, bool> _isOff;
+    private readonly IReadOnlyList<string> _references;
 
-    internal SourceReport(SourceDocument document, string id, DiagnosticSeverity severity, List<SiteDiagnostic> found, Func<int, bool> isOff)
+    internal SourceReport(SourceDocument document, string id, DiagnosticSeverity severity, List<SiteDiagnostic> found, Func<int, bool> isOff, IReadOnlyList<string> references)
     {
+        _references = references;
         _isOff = isOff;
         _document = document;
         _id = id;
@@ -36,13 +38,13 @@ public sealed class SourceReport
 
     /// <summary>Reports a finding at the line that writes a key of the front matter.</summary>
     public void AddAtKey(string key, string message)
-        => _found.Add(new(_id, _severity, message) { File = _document.File, Line = _document.LineOfKey(key) });
+        => _found.Add(new(_id, _severity, message) { File = _document.File, Line = _document.LineOfKey(key), References = _references });
 
     /// <summary>Reports a finding at a line and column of the file, counted from 1.</summary>
     public void Add(int line, int column, string message)
-        => _found.Add(new(_id, _severity, message) { File = _document.File, Line = line, Column = column });
+        => _found.Add(new(_id, _severity, message) { File = _document.File, Line = line, Column = column, References = _references });
 
     /// <summary>Reports a finding about the file as a whole.</summary>
     public void Add(string message)
-        => _found.Add(new(_id, _severity, message) { File = _document.File });
+        => _found.Add(new(_id, _severity, message) { File = _document.File, References = _references });
 }

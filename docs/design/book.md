@@ -114,6 +114,7 @@ await site.WriteEpubAsync("dist/book.epub", new EpubBook { /* … */ TextImages 
 | 対象 | 決め方 | 描き方 |
 | --- | --- | --- |
 | 絵文字 | Unicode の絵文字のデータ（`emoji-data.txt`）による。絵文字として表示される文字と、絵文字の異体字セレクター（U+FE0F）が付いた文字。肌の色、ZWJ でつないだ並び、国旗、キーキャップ、タグの並びは、まとめて 1 つ | 絵文字のフォントで形を整えて（HarfBuzz）描き、描かれた範囲で正方形に切り出す |
+| 本が挙げた文字（外字） | `Gaiji` に、文字の集合と、それを描くフォントを組で渡す。本文のフォントに無い字、読む側の環境にあると当てにできない字（他の言語の漢字、人名の異体字など） | そのフォントで、文字の仮想ボディ（1em 四方）に描く。1 文字が 1 画像 |
 | 濁点・半濁点の付いたかな・漢字 | かな・漢字と全角の `！`・`？` の直後に、結合文字（U+3099・U+309A）か、単独の濁点・半濁点（`゛`・`゜`）がある組のうち、合成済みの文字が無いもの | 本文のフォントで、文字の仮想ボディ（1em 四方）に描く |
 
 - `★` や `♪`、異体字セレクターの無い `☺` は、文字のままにする。地の文の記号を、黙って絵に替えないためである。
@@ -132,6 +133,35 @@ await site.WriteEpubAsync("dist/book.epub", new EpubBook { /* … */ TextImages 
 - 画像の大きさと位置は、本のスタイルシートが決める（`img.emoji`・`img.voiced-kana` に `width: 1em; height: 1em;` など）。
   かなの画像は、下の辺からベースラインまでが 0.12em である。
 - フォントは同梱しない。本が、使うフォントのファイルを指す。
+
+外字は、原稿には本物の文字を書いたまま、本の設定で画像にする。
+
+```csharp
+using var images = new SkiaTextImages(new()
+{
+    TextFont = "fonts/Body-Regular.ttf",
+    Gaiji =
+    [
+        new("fonts/Other-Regular.ttc", CharacterSet.Of("贵买"))
+        {
+            FontIndex = 2,
+            Readings = new Dictionary<string, string> { ["贵"] = "き", ["买"] = "か" },
+        },
+    ],
+});
+```
+
+- 原稿に記法を足さず設定にしたのは、原稿の文字を本物のまま残すため。検索でき、印刷用の出力ではフォントの指定だけで済み、
+  「本文のフォントに無い字はすべて」のように集合で言える。文字の集合は、リンターと同じ `CharacterSet`。
+- `alt` には元の文字が入る。読み上げの声が知らない字は、`Readings` に読みか、同じ意味で声が読める字を書く。
+  流通の手引きは、外字の画像に読み上げ用の代替テキストを求めていて、読みでも、包摂される字でもよいとしている。
+  差し込み口の側では、`TextImage.Alt` がこれを運ぶ（無ければ元の文字）。
+- 複数の字形を持つフォントのファイル（`.ttc`）は、`FontIndex` で何番目かを選ぶ。同じ符号でも、言語ごとに字形が違うため。
+- 画像のクラスは `gaiji`（`GaijiClass`）。大きさと位置は、濁点付きのかなと同じ（1em 四方、下の辺からベースラインまで 0.12em）。
+- 画像にするのはラスターで、フォントの埋め込みではない。フォントの使用許諾がそれを認めているかは、本の側が確かめる。
+- `SkiaTextImages.Characters` は、画像になる文字の集合（外字と、絵文字のフォントが持つ絵文字）。原稿の文字の検査に足すと、
+  意図して画像にする文字を通せる（[lint.md](lint.md)）。
+- 原稿の中の一か所だけを画像にする記法（Unicode に無い字を、用意した画像で出すなど）は、まだ無い。
 
 行を両端揃えにすると、画像と画像の間は広がらず、文字のところだけが広がる。読む側の組版がすることで、ここからは変えられない。
 
@@ -193,6 +223,34 @@ new EpubBook
 - 接頭辞の付いた項目は、その接頭辞を `Prefixes` に書く。EPUB が予約している接頭辞（`dcterms`・`rendition`・`schema` など）は書かなくてよい。
   書いていない接頭辞を使うと、ビルドを止める。EPUBCheck が誤りにするものを、先に止めるためである。
 - どの項目を書くべきかは、ここでは決めない。届け先の決まりに従う。
+
+## 読みやすさについて本が言うこと（EpubAccessibility）
+
+書店や図書館は、本が自分について言うこと（アクセシビリティのメタデータ）を読者に見せる。何も書いていない本は「不明」になる。
+
+```csharp
+Accessibility = new()
+{
+    AccessModesSufficient = [["textual"]],
+    Features = ["alternativeText", "readingOrder", "rubyAnnotations"],
+    Hazards = ["none"],
+    Summary = "本文はすべてテキストで、画像には代替テキストがあります。",
+},
+```
+
+- `EpubBook.Accessibility` を渡すと、`schema:accessMode`・`accessModeSufficient`・`accessibilityFeature`・`accessibilityHazard`・
+  `accessibilitySummary` を書く。渡さなければ、何も書かない。値は Schema.org の語彙の綴りのまま渡す。
+- ライブラリが決めるのは、確かに言えることだけ。
+  - `AccessModes` が空なら `textual`、本に画像があれば `visual` も。
+  - `Features` には `tableOfContents` を足す。目次のない本は書き出さないので。
+  - `Hazards` を言わなければ `unknown`。害が無いこと（`none`）は、本が言う。
+- 画像に代替テキストがある（`alternativeText`）、テキストだけで読み通せる（`AccessModesSufficient` の `textual`）といったことは、
+  作った側の主張なので、自動では書かない。原稿のリンター（`AddAccessibility()`）は確かめる助けになるが、主張の裏付けにはならない。
+- `ConformsTo`（`EPUB Accessibility 1.1 - WCAG 2.2 Level AA` など）は、誰がそう判断したか（`CertifiedBy`）と組で書く。
+  片方だけではビルドを止める。規格がそう求めている。
+- `none`・`unknown` をほかの値と並べる、空白を含む値、といった食い違いもビルドを止める。語彙に無い値かどうかは見ない。語彙は増えるので。
+- 目次の `nav` には、`epub:type="toc"` に加えて `role="doc-toc"` を書く。`epub:type` だけでは読み取らない支援技術があるため。
+- ページの一覧（`page-list`）と改ページの印は、まだ無い。紙の本と同じページ番号で引けるようにするためのもの。
 
 ## 向き先による出し分け
 

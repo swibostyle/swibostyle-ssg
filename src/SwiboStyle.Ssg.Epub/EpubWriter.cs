@@ -228,6 +228,7 @@ public static class EpubWriter
             Rendition("layout", book.Rendition?.Layout, "reflowable", "pre-paginated"),
             Rendition("orientation", book.Rendition?.Orientation, "auto", "landscape", "portrait"),
             Rendition("spread", book.Rendition?.Spread, "auto", "none", "landscape", "both"),
+            Accessibility(book.Accessibility, manifest),
             book.Meta.Where(meta => !meta.IsLegacy).Select(meta => new XElement(Opf + "meta", new XAttribute("property", Declared(meta.Name, book)), meta.Value)),
             cover is null ? null : new XElement(Opf + "meta", new XAttribute("name", "cover"), new XAttribute("content", cover.Id)),
             book.PrimaryWritingMode is null ? null : new XElement(Opf + "meta", new XAttribute("name", "primary-writing-mode"), new XAttribute("content", book.PrimaryWritingMode)),
@@ -261,6 +262,72 @@ public static class EpubWriter
                     new XAttribute("idref", entry.Item.Id),
                     entry.Listed is { Linear: false } ? new XAttribute("linear", "no") : null,
                     entry.Listed?.Properties is { Length: > 0 } properties ? new XAttribute("properties", properties) : null))));
+    }
+
+    private static IEnumerable<XElement> Accessibility(EpubAccessibility? accessibility, List<Item> manifest)
+    {
+        if (accessibility is null)
+        {
+            yield break;
+        }
+
+        var modes = accessibility.AccessModes.Count > 0
+            ? accessibility.AccessModes
+            : manifest.Exists(item => item.MediaType.StartsWith("image/", StringComparison.Ordinal)) ? ["textual", "visual"] : ["textual"];
+        var features = accessibility.Features.Append("tableOfContents").Distinct(StringComparer.Ordinal).ToList();
+        if (features.Count > 1 && (features.Contains("none") || features.Contains("unknown")))
+        {
+            throw new InvalidOperationException("The accessibility features of the book say 'none' or 'unknown' together with a feature. A book is written with a table of contents, so leave those two out.");
+        }
+
+        var hazards = accessibility.Hazards.Count > 0 ? accessibility.Hazards : ["unknown"];
+        if (hazards.Count > 1 && (hazards.Contains("none") || hazards.Contains("unknown")))
+        {
+            throw new InvalidOperationException("The accessibility hazards of the book say 'none' or 'unknown' together with another value. Either stands alone.");
+        }
+
+        if (accessibility.ConformsTo is not null && string.IsNullOrWhiteSpace(accessibility.CertifiedBy))
+        {
+            throw new InvalidOperationException($"The book claims to meet '{accessibility.ConformsTo}' and does not say who judged so. Set CertifiedBy, usually to the publisher.");
+        }
+
+        foreach (var mode in modes)
+        {
+            yield return Statement("schema:accessMode", Term(mode, "access mode"));
+        }
+
+        foreach (var sufficient in accessibility.AccessModesSufficient)
+        {
+            yield return sufficient.Count > 0
+                ? Statement("schema:accessModeSufficient", string.Join(',', sufficient.Select(mode => Term(mode, "access mode"))))
+                : throw new InvalidOperationException("A set of access modes that is enough to read the book names no access mode.");
+        }
+
+        foreach (var feature in features)
+        {
+            yield return Statement("schema:accessibilityFeature", Term(feature, "accessibility feature"));
+        }
+
+        foreach (var hazard in hazards)
+        {
+            yield return Statement("schema:accessibilityHazard", Term(hazard, "accessibility hazard"));
+        }
+
+        if (accessibility.Summary is { Length: > 0 } summary)
+        {
+            yield return Statement("schema:accessibilitySummary", summary);
+        }
+
+        if (accessibility.ConformsTo is { } conformsTo)
+        {
+            yield return new XElement(Opf + "meta", new XAttribute("property", "dcterms:conformsTo"), new XAttribute("id", "conformance"), conformsTo);
+            yield return new XElement(Opf + "meta", new XAttribute("property", "a11y:certifiedBy"), new XAttribute("refines", "#conformance"), accessibility.CertifiedBy);
+        }
+
+        static XElement Statement(string property, string value) => new(Opf + "meta", new XAttribute("property", property), value);
+
+        static string Term(string value, string kind)
+            => IsName(value) ? value : throw new InvalidOperationException($"'{value}' is not an {kind}: a word of the Schema.org accessibility vocabulary, such as 'textual'.");
     }
 
     private static XElement? Rendition(string property, string? value, params string[] allowed)
@@ -357,6 +424,7 @@ public static class EpubWriter
                 new XElement(
                     xhtml + "nav",
                     new XAttribute(type, "toc"),
+                    new XAttribute("role", "doc-toc"),
                     new XAttribute("id", "toc"),
                     new XElement(xhtml + "h1", book.ContentsTitle),
                     new XElement(

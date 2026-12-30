@@ -13,7 +13,8 @@ var linter = SourceLinter.CreateDefault()
     .Add(new PastedCharacters(), DiagnosticSeverity.Error)
     .Add(new InvisibleCharacters())
     .Add(new CharacterForms())
-    .Add(new UnnormalizedText());
+    .Add(new UnnormalizedText())
+    .AddAccessibility();
 if (args is ["lint"])
 {
     return linter.CheckMarkdown("Pages", Book.Markdown).Write() ? 1 : 0;
@@ -74,6 +75,13 @@ return await SitePreview.RunAsync(args, async () =>
         PageProgression = EpubPageProgression.RightToLeft,
         PrimaryWritingMode = "vertical-rl",
         CoverImage = "/image/cover.svg",
+        Accessibility = new()
+        {
+            AccessModesSufficient = [["textual"]],
+            Features = ["alternativeText", "readingOrder", "rubyAnnotations", "verticalWriting", "displayTransformability"],
+            Hazards = ["none"],
+            Summary = "本文はすべてテキストで、画像には代替テキストがあります。",
+        },
         ContentsTitle = "目次",
         Spine =
         [

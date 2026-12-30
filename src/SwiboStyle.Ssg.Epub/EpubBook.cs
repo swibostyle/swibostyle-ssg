@@ -70,6 +70,12 @@ public sealed record EpubBook
     /// </summary>
     public IBookImages? Images { get; init; }
 
+    /// <summary>
+    /// What the book says about how it can be read. Nothing is written when omitted, and stores then treat the
+    /// accessibility of the book as unknown.
+    /// </summary>
+    public EpubAccessibility? Accessibility { get; init; }
+
     /// <summary>The site path of the cover image, such as <c>/image/cover.png</c>. The book has no cover image when omitted.</summary>
     public string? CoverImage { get; init; }
 

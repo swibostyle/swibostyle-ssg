@@ -11,7 +11,7 @@ internal sealed class TextImageSet(ITextImages source, string directory)
 {
     private static readonly HashSet<string> SkippedElements = new(StringComparer.Ordinal) { "title", "script", "style" };
 
-    private readonly Dictionary<string, (string File, string Class)> _images = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (string File, string Class, string Alt)> _images = new(StringComparer.Ordinal);
     private readonly List<(string File, byte[] Png)> _files = [];
 
     /// <summary>The images drawn so far, by their file in the site, in the order they were first needed.</summary>
@@ -50,12 +50,12 @@ internal sealed class TextImageSet(ITextImages source, string directory)
                 }
 
                 var characters = value.Substring(run.Start, run.Length);
-                var (file, @class) = ImageOf(characters);
+                var (file, @class, alt) = ImageOf(characters);
                 replacement.Add(new XElement(
                     XhtmlDocument.Xhtml + "img",
                     new XAttribute("class", @class),
                     new XAttribute("src", reference(file)),
-                    new XAttribute("alt", characters)));
+                    new XAttribute("alt", alt)));
                 position = run.Start + run.Length;
             }
 
@@ -68,12 +68,12 @@ internal sealed class TextImageSet(ITextImages source, string directory)
         }
     }
 
-    private (string File, string Class) ImageOf(string characters)
+    private (string File, string Class, string Alt) ImageOf(string characters)
     {
         if (!_images.TryGetValue(characters, out var image))
         {
             var drawn = source.Draw(characters);
-            image = (directory + FileName(characters), drawn.Class);
+            image = (directory + FileName(characters), drawn.Class, drawn.Alt ?? characters);
             _images.Add(characters, image);
             _files.Add((image.File, drawn.Png));
         }
