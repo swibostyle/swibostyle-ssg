@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Markdig.Renderers.Html;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
+using SwiboStyle.Ssg.Markdown;
 
 namespace SwiboStyle.Ssg.Lint;
 
@@ -54,7 +55,8 @@ public sealed partial class ImageAlternativeText : ISourceRule
 
     private static bool HasText(LinkInline image)
         => image.Descendants<LiteralInline>().Any(literal => !literal.Content.IsEmptyOrWhitespace())
-            || image.Descendants<CodeInline>().Any();
+            || image.Descendants<CodeInline>().Any()
+            || image.Descendants<RubyInline>().Any(ruby => !string.IsNullOrWhiteSpace(ruby.BaseText));
 
     private static bool IsDecoration(LinkInline image)
         => image.TryGetAttributes()?.Properties is { } properties

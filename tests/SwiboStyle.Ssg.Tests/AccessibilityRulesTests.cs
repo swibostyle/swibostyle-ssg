@@ -29,6 +29,14 @@ public sealed class AccessibilityRulesTests
     }
 
     [Fact]
+    public void TakesAWordWithARubyAsAlternativeText()
+    {
+        var found = Check("![地図《ちず》](map.png)\n\n![｜海《うみ》](sea.png)\n");
+
+        Assert.Empty(found);
+    }
+
+    [Fact]
     public void ReportsAnImageElementWithoutTheAttribute()
     {
         var found = Check("Text <img src=\"face.png\"> here.\n\n<div>\n<img class=\"wide\" src='plan.png'>\n</div>\n");
